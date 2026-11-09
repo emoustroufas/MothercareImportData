@@ -1,9 +1,11 @@
 ﻿using MothercareImportData.Models;
 using MothercareImportData.Services;
+using NPOI.SS.Formula.Functions;
 using NPOI.SS.UserModel;
 using NPOI.XSSF.UserModel;
 using Softone;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -347,6 +349,8 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + $"Εισαγωγή Μεγεθολόγιο ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateSizeGuide(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        sqlData = softoneService.GetSqlData();
+                        sizeguide_list = sqlData.Where(x => x.Obj == "sizeguide").ToList();
                     }
                 }
                 //Μεγέθη
@@ -359,12 +363,16 @@ namespace MothercareImportData
                 sizes = ExcelFileService.GetExcelData<SizeRecord>(excelData, firstLineInUse);
                 if (sizes.Count > 0)
                 {
-                    var differences = sizes.Where(d => !size_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = sizes.Where(d => !size_list.Any(s => s.Code == d.Code && d.Code != "" 
+                    && s.Flg1 ==(sizeguide_list.Where(m=> m.Code== d.SizeGuideCode).Select(n=> n.Id).FirstOrDefault())
+                    )).ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Μεγέθη ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateSize(differences, sizeguide_list);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        sqlData = softoneService.GetSqlData();
+                        size_list = sqlData.Where(x => x.Obj == "size").ToList();
                     }
                     var similarities = sizes.Where(d => size_list.Any(s => s.Code == d.Code)).ToList();
                     if(similarities.Count>0)
@@ -418,7 +426,7 @@ namespace MothercareImportData
                     excelData.RemoveRange(0, numLinesToRemove);
                 }
                 items = ExcelFileService.GetExcelData<ItemMasterRecord>(excelData, firstLineInUse);
-                items = items.Where(x => x.ItemType == 1 || x.ItemType == 14).ToList();//ΕΜΠΟΡΕΥΜΑ, SET
+                items = items.Where(x => x.ItemType == "1" || x.ItemType == "14").ToList();//ΕΜΠΟΡΕΥΜΑ, SET
                 if (items.Count > 0)
                 {
                     var newdata = false;
@@ -452,8 +460,29 @@ namespace MothercareImportData
                         sqlData = softoneService.GetSqlData();
                     }
                     logs_remarks = logs_remarks + $"Εισαγωγή - Ενημέρωση Ειδών ({items.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
-                    var execlog = softoneService.CreateUpdateItems(items, sqlData);
-                    logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+
+                    //06/11/2026 - Προσθήκη ελέγχου για αλλαγές στα πεδία των ειδών και ενημέρωση μόνο των διαφορών
+                    var sqlitemdata = softoneService.GetItemMasterRecords();
+                    var syncResult = CompareItemMasterRecords(items, sqlitemdata);
+                    // Νέα είδη για INSERT
+                    var newItems = syncResult.NewItems;
+                    // Είδη για UPDATE
+                    var updatedItems = syncResult.UpdatedItems;
+
+    //                List<string> changedFields = syncResult.UpdatedItems
+    //.SelectMany(x => x.ChangedFields)
+    //.Distinct(StringComparer.OrdinalIgnoreCase)
+    //.ToList();
+
+                    // Είδη χωρίς διαφορές
+                    var unchangedItems = syncResult.UnchangedItems;
+
+                    List<ItemMasterRecord> itemsToProcess = syncResult.NewItems.Concat(syncResult.UpdatedItems.Select(x => x.ExcelItem)).ToList();
+                    if (itemsToProcess.Count > 0)
+                    {
+                        var execlog = softoneService.CreateUpdateItems(itemsToProcess, sqlData);//(items, sqlData);
+                        logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                    }
                 }
 
                 sqlData = softoneService.GetSqlData();
@@ -564,6 +593,169 @@ namespace MothercareImportData
             }
             XSupport.Warning("Τέλος Εργασίας!");
             XModule.CloseForm();
+        }
+        //06/11/2026
+        public ItemMasterSyncResult CompareItemMasterRecords(List<ItemMasterRecord> excelitemdata,List<ItemMasterRecord> sqlitemdata)
+        {
+            var result = new ItemMasterSyncResult();
+            // Πεδία που συμμετέχουν στον συγχρονισμό.
+            // Το Code χρησιμοποιείται μόνο ως μοναδικό κλειδί.
+            var syncFields = new[]
+            {
+        "Name",
+        "TaxCode",
+        "AssortmentDescription",
+        "SupplierCode",
+        "EnglishDescription",
+        "Comments",
+        "UnitOfMeasure",
+        "PackageQuantity",
+        "ComposedOfQuantity",
+        "Division",
+        "Department",
+        "Subdept",
+        "Class",
+        "Year",
+        "Season",
+        "StatisticalYear",
+        "StyleNo",
+        "SizeGuide",
+        "Size",
+        "House",
+        "Brand",
+        "VatCategory",
+        "Phase",
+        "Seasonality",
+        "ListUp",
+        "Outlet",
+        "NetWeight",
+        "CountryOfOrigin",
+        "Intrastat",
+        "Status",
+        "Collection",
+        "CommercialCollection",
+        "Bu",
+        "ItemType",
+        "RestockWithPackage",
+        "WarrantyMonths",
+        "EshopMasterCode",
+        "Height",
+        "Length",
+        "Width",
+        "ItemCubeM",
+        "PhotoName",
+        "ExtendedCollection",
+        "WorkInProgressInGr",
+        "ToBePublishedInGr",
+        "HasTranslation",
+        "IsPublishedInGr",
+        "ToBePublishedInSkroutz",
+        "ToBePublishedInPublic"
+    };
+
+            //Εντόπισε τα διπλότυπα
+            var duplicateCodes = sqlitemdata.Where(x => !string.IsNullOrWhiteSpace(x.Code)).GroupBy(x => x.Code.Trim(), StringComparer.OrdinalIgnoreCase)
+                                .Where(g => g.Count() > 1)
+                                .Select(g => new
+                                {
+                                    Code = g.Key,
+                                    Count = g.Count()
+                                })
+                                .ToList();
+            // Δημιουργία Dictionary για γρήγορη αναζήτηση.
+            //var sqlDictionary = sqlitemdata.ToDictionary(x => x.Code.Trim(),StringComparer.OrdinalIgnoreCase);
+
+            //Διόρθωση στη CompareItemMasterRecords
+            //Εάν θέλεις να κρατάς μία μόνο εγγραφή ανά Code, μπορείς να αντικαταστήσεις τη δημιουργία του Dictionary
+            var sqlDictionary = sqlitemdata
+                                .Where(x => !string.IsNullOrWhiteSpace(x.Code))
+                                .GroupBy(
+                                    x => x.Code.Trim(),
+                                    StringComparer.OrdinalIgnoreCase
+                                )
+                                .ToDictionary(
+                                    g => g.Key,
+                                    g => g.First(),
+                                    StringComparer.OrdinalIgnoreCase
+                                );
+            var properties = syncFields.Select(field => typeof(ItemMasterRecord).GetProperty(field)).ToDictionary(p => p.Name);
+            foreach (var excelItem in excelitemdata)
+            {
+                var code = excelItem.Code?.Trim();
+                if (string.IsNullOrEmpty(code))
+                    continue;
+                // Δεν υπάρχει στη βάση -> Νέο είδος.
+                if (!sqlDictionary.TryGetValue(code, out var sqlItem))
+                {
+                    result.NewItems.Add(excelItem);
+                    continue;
+                }
+                // Έλεγχος διαφορών στα πεδία.
+                var changedFields = new List<string>();
+                foreach (var field in syncFields)
+                {
+                    var property = properties[field];
+                    var propertyname = property.Name;
+                    
+                    var excelValue = property.GetValue(excelItem);
+                    if (propertyname == "Seasonality")
+                    {
+                        excelValue = excelValue.ToString() == "0" ? "" : excelValue;
+                    }
+                    if (propertyname == "UnitOfMeasure")
+                    {
+                        excelValue = Convert.ToInt32(excelValue) == 0 ? 1 : excelValue;
+                    }
+                    var sqlValue = property.GetValue(sqlItem);
+                    if (!AreValuesEqual(excelValue, sqlValue))
+                    {
+                        changedFields.Add(field);
+                    }
+                }
+                if (changedFields.Count > 0)
+                {
+                    result.UpdatedItems.Add(new ItemMasterChange
+                    {
+                        ExcelItem = excelItem,
+                        SqlItem = sqlItem,
+                        ChangedFields = changedFields
+                    });
+                }
+                else
+                {
+                    result.UnchangedItems.Add(excelItem);
+                }
+            }
+            return result;
+        }
+        //06/11/2026
+        private bool AreValuesEqual(object value1, object value2)
+        {
+            if (value1 == null && value2 == null)
+                return true;
+            if (value1 == null || value2 == null)
+                return false;
+            // Έλεγχος κενών ημερομηνιών
+            if (value1 is DateTime date1 && value2 is DateTime date2)
+            {
+                bool emptyDate1 = date1 == DateTime.MinValue ||
+                                  date1.Date == new DateTime(1899, 12, 30);
+
+                bool emptyDate2 = date2 == DateTime.MinValue ||
+                                  date2.Date == new DateTime(1899, 12, 30);
+
+                if (emptyDate1 && emptyDate2)
+                    return true;
+
+                return date1 == date2;
+            }
+            // Σύγκριση δεκαδικών / floating point με ανοχή.
+            if (value1 is double d1 && value2 is double d2)
+                return Math.Abs(d1 - d2) < 0.000001;
+            if (value1 is float f1 && value2 is float f2)
+                return Math.Abs(f1 - f2) < 0.000001f;
+            // Κανονική σύγκριση των υπόλοιπων τύπων.
+            return value1.Equals(value2);
         }
     }
 }

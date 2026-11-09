@@ -62,6 +62,154 @@ namespace MothercareImportData.Services
             //X.EXEC('CODE:ModuleIntf.SENDRESPONSE', X.MODULE, 0, RESULTS);
             results.Current["STAGE"] = 4;
         }
+        public List<ItemMasterRecord> GetItemMasterRecords()
+        {
+            var itemmasterrecords = new List<ItemMasterRecord>();
+            var query = $@"SELECT 
+                            ISNULL(CCCMCOLDCODE,M.CODE) AS Code,
+                            ISNULL(M.NAME,'') AS Name,
+                            ISNULL(M.CODE2,'') AS TaxCode,
+                            ISNULL(M.CCCASSORTMENTDESCR,'') AS AssortmentDescription,
+                            ISNULL(M.CCCSUPPLIERCODE,'') AS SupplierCode,
+                            ISNULL(M.NAME1,'') AS EnglishDescription,
+                            ISNULL(M.REMARKS,'') AS Comments,
+                            CASE M.MTRUNIT1 WHEN 101 THEN 1 WHEN 120 THEN 2 WHEN 150 THEN 4 WHEN 140 THEN 6 ELSE 1 END AS UnitOfMeasure,
+                            CASE WHEN M.MTRUNIT1 = M.MTRUNIT2 THEN 0 ELSE ISNULL(M.MU21,1) END AS PackageQuantity,
+                            ISNULL(M.CCCCOMPOSEDOFQTY ,0)AS ComposedOfQuantity,
+                            ISNULL(D.CODE,'') AS Division,
+                            ISNULL(DP.CODE ,'') AS Department,
+                            RIGHT(ISNULL(SB.CODE,''), CHARINDEX('-', REVERSE(ISNULL(SB.CODE,''))) - 1) AS Subdept,
+                            RIGHT(ISNULL(C.CODE,''), CHARINDEX('-', REVERSE(ISNULL(C.CODE,''))) - 1) AS Class,
+                            M.CCCYEAR AS Year,
+                            M.CCCQUARTER AS Season,
+                            M.CCCCURYEAR AS StatisticalYear,
+                            ISNULL(MN.NAME,'') AS StyleNo,
+                            ISNULL(SG.CODE,'') AS SizeGuide,
+                            ISNULL(S.CODE,'') AS Size,
+                            ISNULL(H.CODE,'') AS House,
+                            ISNULL(REPLACE(B.CODE,'MC',''),'') AS Brand,
+                            CASE M.VAT WHEN 140 THEN 1 WHEN 1060 THEN 2 WHEN 1131 THEN 3 WHEN 0 THEN 4  ELSE 1 END AS VatCategory,
+                            M.CCCFASI AS Phase,
+                            ISNULL(SE.CODE,'') AS Seasonality,
+                            M.CCCLISTUP AS ListUp,
+                            M.CCCOUTLET AS Outlet,
+                            M.GWEIGHT AS NetWeight,
+                            ISNULL(CO.SHORTCUT,'') AS CountryOfOrigin,
+                            ISNULL(I.CODE ,'') AS Intrastat,
+                            M.CCCMSSTATUS AS Status,
+                            ISNULL(U4.CODE,'') AS Collection,
+                            ISNULL(CC.CODE,'') AS CommercialCollection,
+                            ISNULL(REPLACE(BU.CODE,'MC',''),'') AS Bu,
+                            ISNULL(REPLACE(MC.CODE,'MC',''),'') AS ItemType,
+                            --AccountingType
+                            ME.BOOL02 AS RestockWithPackage,
+                            M.CCCLIGUARANTYMONTHS AS WarrantyMonths,
+                            ISNULL(M.CCCESHOPMASTERCODE,'') AS EshopMasterCode,
+                            M.CCCHEIGHT AS Height,
+                            M.CCCLENGTH  AS Length,
+                            M.CCCWIDTH AS Width,
+                            M.VOLUME AS ItemCubeM,
+                            ISNULL(M.CCCPHOTONAME,'') AS PhotoName,
+                            M.CCCEXTENDEDCOLLECTION AS ExtendedCollection,
+                            M.CCCWORKINPROGRESSINGR AS WorkInProgressInGr,
+                            M.CCCTOBEPUBLISHEDINGR AS ToBePublishedInGr,
+                            M.CCCHASTRANSLATION AS HasTranslation,
+                            M.CCCISPUBLISHEDINGR AS IsPublishedInGr,
+                            M.CCCTOBEPUBLISHEDINSKROUTZ AS ToBePublishedInSkroutz,
+                            M.CCCTOBEPUBLISHEDINPUBLIC AS ToBePublishedInPublic
+                            FROM MTRL M
+                            LEFT JOIN MTREXTRA ME ON ME.MTRL=M.MTRL
+                            LEFT JOIN CCCDIVISION D ON D.CCCDIVISION=M.CCCDIVISION
+                            LEFT JOIN CCCDEPARTMENT DP ON DP.CCCDEPARTMENT =M.CCCDEPARTMENT
+                            LEFT JOIN CCCSUBDEPT SB ON SB.CCCSUBDEPT=M.CCCSUBDEPT
+                            LEFT JOIN CCCCLASS C ON C.CCCCLASS=M.CCCCLASS
+                            LEFT JOIN MTRMANFCTR MN ON MN.MTRMANFCTR=M.MTRMANFCTR
+                            LEFT JOIN CCCSIZEGUIDE SG ON SG.CCCSIZEGUIDE=M.CCCSIZEGUIDE
+                            LEFT JOIN CCCMCSIZE S ON S.CCCMCSIZE = M.CCCMCSIZE
+                            LEFT JOIN CCCBRAND B ON B.CCCBRAND =M.CCCBRAND
+                            LEFT JOIN CCCHOUSE H ON H.CCCHOUSE=M.CCCHOUSE
+                            LEFT JOIN CCCSEASONALITY SE ON SE.CCCSEASONALITY=M.CCCSEASONALITY
+                            LEFT JOIN COUNTRY CO ON CO.COUNTRY=M.COUNTRY
+                            LEFT JOIN INTRASTAT I ON I.INTRASTAT=M.INTRASTAT
+                            LEFT JOIN UTBL04 U4 ON U4.UTBL04=ME.UTBL04
+                            LEFT JOIN CCCCOMMERCIALCOLLECTION CC ON CC.CCCCOMMERCIALCOLLECTION=M.CCCCOMMERCIALCOLLECTION
+                            LEFT JOIN BUSUNITS BU ON BU.BUSUNITS=M.BUSUNITS
+                            LEFT JOIN MTRCATEGORY MC ON MC.MTRCATEGORY=M.MTRCATEGORY
+                            WHERE
+                            M.COMPANY={_xSupport.ConnectionInfo.CompanyId} AND M.SODTYPE = 51 AND ISNULL(M.CCCITEMCOMPANY,0) IN (0,2)";
+            using (var ds = _xSupport.GetSQLDataSet(query, null))
+            {
+                try
+                {
+                    if (ds.Count > 0)
+                    {
+                        for (int i = 0; i < ds.Count; i++)
+                        {
+                            var res = new ItemMasterRecord
+                            {
+                                Code = ds.GetAsString(i, "Code"),
+                                Name = ds.GetAsString(i, "Name"),
+                                TaxCode = ds.GetAsString(i, "TaxCode"),
+                                AssortmentDescription = ds.GetAsString(i, "AssortmentDescription"),
+                                SupplierCode = ds.GetAsString(i, "SupplierCode"),
+                                EnglishDescription = ds.GetAsString(i, "EnglishDescription"),
+                                Comments = ds.GetAsString(i, "Comments"),
+                                UnitOfMeasure = ds.GetAsInteger(i, "UnitOfMeasure"),
+                                PackageQuantity = ds.GetAsFloat(i, "PackageQuantity"),
+                                ComposedOfQuantity = ds.GetAsInteger(i, "ComposedOfQuantity"),
+                                Division = ds.GetAsString(i, "Division"),
+                                Department = ds.GetAsString(i, "Department"),
+                                Subdept = ds.GetAsString(i, "Subdept"),
+                                Class = ds.GetAsString(i, "Class"),
+                                Year = ds.GetAsInteger(i, "Year"),
+                                Season = ds.GetAsInteger(i, "Season"),
+                                StatisticalYear = ds.GetAsInteger(i, "StatisticalYear"),
+                                StyleNo = ds.GetAsString(i, "StyleNo"),
+                                SizeGuide = ds.GetAsString(i, "SizeGuide"),
+                                Size = ds.GetAsString(i, "Size"),
+                                House = ds.GetAsString(i, "House"),
+                                Brand = ds.GetAsString(i, "Brand"),
+                                VatCategory = ds.GetAsInteger(i, "VatCategory"),
+                                Phase = ds.GetAsInteger(i, "Phase"),
+                                Seasonality = ds.GetAsString(i, "Seasonality"),
+                                ListUp = ds.GetAsInteger(i, "ListUp"),
+                                Outlet = ds.GetAsDateTime(i, "Outlet"),
+                                NetWeight = ds.GetAsFloat(i, "NetWeight"),
+                                CountryOfOrigin = ds.GetAsString(i, "CountryOfOrigin"),
+                                Intrastat = ds.GetAsString(i, "Intrastat"),
+                                Status = ds.GetAsInteger(i, "Status"),
+                                Collection = ds.GetAsString(i, "Collection"),
+                                CommercialCollection = ds.GetAsString(i, "CommercialCollection"),
+                                Bu = ds.GetAsString(i, "Bu"),
+                                ItemType = ds.GetAsString(i, "ItemType"),
+                                RestockWithPackage = ds.GetAsInteger(i, "RestockWithPackage"),
+                                WarrantyMonths = ds.GetAsInteger(i, "WarrantyMonths"),
+                                EshopMasterCode = ds.GetAsString(i, "EshopMasterCode"),
+                                Height = ds.GetAsFloat(i, "Height"),
+                                Length = ds.GetAsFloat(i, "Length"),
+                                Width = ds.GetAsFloat(i, "Width"),
+                                ItemCubeM = ds.GetAsFloat(i, "ItemCubeM"),
+                                PhotoName = ds.GetAsString(i, "PhotoName"),
+                                ExtendedCollection = ds.GetAsInteger(i, "ExtendedCollection"),
+                                WorkInProgressInGr = ds.GetAsInteger(i, "WorkInProgressInGr"),
+                                ToBePublishedInGr = ds.GetAsInteger(i, "ToBePublishedInGr"),
+                                HasTranslation = ds.GetAsInteger(i, "HasTranslation"),
+                                IsPublishedInGr = ds.GetAsInteger(i, "IsPublishedInGr"),
+                                ToBePublishedInSkroutz = ds.GetAsInteger(i, "ToBePublishedInSkroutz"),
+                                ToBePublishedInPublic = ds.GetAsInteger(i, "ToBePublishedInPublic")
+                            };
+                            itemmasterrecords.Add(res);
+                        }
+                    }
+                    return itemmasterrecords;
+                }
+                catch (Exception ex)
+                {
+                    return itemmasterrecords;
+                    throw new Exception(ex.Message);
+                }
+            }
+        }
         public List<SqlData> GetSqlData()
         {
             var sqldata = new List<SqlData>();
@@ -665,7 +813,9 @@ namespace MothercareImportData.Services
                     var attr51vcode = exd.Attribute51ValueCode;
                     var sizeguideId = sizeguide_list.Where(x => x.Code.Trim() == sizeguidecode.ToString().Trim()).FirstOrDefault()?.Id ?? null;
                     var orderbyno = exd.OrderByNo;
-                    var sizeId = size_list.Where(x => x.Code.Trim() == exdcode.Trim()).FirstOrDefault()?.Id ?? null;
+                    //var sizeId = size_list.Where(x => x.Code.Trim() == exdcode.Trim()).FirstOrDefault()?.Id ?? null;
+                    var sizeId = size_list.Where(x => x.Code.Trim() == exdcode.Trim() && x.Flg1 == sizeguideId).FirstOrDefault()?.Id ?? null;
+                    //var tt = size_list.Where(x => x.Code.Trim() == exdcode.Trim() && x.Flg1 == sizeguideId).ToList();
                     try
                     {
                         if (sizeId > 0)
@@ -890,9 +1040,9 @@ namespace MothercareImportData.Services
                                 ItemObj.GetTable("MTRL").Current["CODE"] = "MC" + item.Code;
                                 ItemObj.GetTable("MTRL").Current["CCCMCOLDCODE"] = item.Code;
                                 ItemObj.GetTable("MTRL").Current["CCCITEMCOMPANY"] = 2; //0=Όλοι, 1=Dpam, 2=Mothercare
-                                ItemObj.GetTable("MTRL").Current["ITEQTY"] = 1;
-                                ItemObj.GetTable("MTRL").Current["PURQTY"] = 1;
-                                ItemObj.GetTable("MTRL").Current["SALQTY"] = 1;
+                                ItemObj.GetTable("MTRL").Current["ITEQTY"] = 1.0;
+                                ItemObj.GetTable("MTRL").Current["PURQTY"] = 1.0;
+                                ItemObj.GetTable("MTRL").Current["SALQTY"] = 1.0;
                             }
                             else
                             {
@@ -1292,6 +1442,10 @@ namespace MothercareImportData.Services
                         var mname = mtrl_list != null ? mtrl_list.Name : "";
                         if (mtrl > 0)
                         {
+                            //09/11/2026
+                            //Μοναδικότητα εναλλακτικού κωδικού
+                            var queryupduniqsub = $@"UPDATE MTRL SET UNIQSUB = 0 WHERE MTRL = {mtrl}";
+                            _xSupport.ExecuteSQL(queryupduniqsub);
                             //05/10/2026
                             var queryMaxId = $@"SELECT ISNULL(MAX(LINENUM),0) AS MAXID FROM MTRSUBSTITUTE WHERE COMPANY={_xSupport.ConnectionInfo.CompanyId} AND MTRL={mtrl}";
                             var dsMaxId = _xSupport.SQL(queryMaxId, null);
@@ -3016,63 +3170,92 @@ namespace MothercareImportData.Services
                         var mname = mtrl_list != null ? mtrl_list.Name : "";
                         if (mtrl > 0)
                         {
-                            using (var ItemObj = _xSupport.CreateModule("ITEM;Items Mothercare"))
+                            //09/11/2026
+                            var attribute = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault().SoftOneId;
+                            var attributeValue = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault()?.Values.Where(v => v.Code.Trim() == recommended.AttributeCode.Trim()).FirstOrDefault().SoftOneId;
+                            if (attribute == 0 || attributeValue == 0)
                             {
-                                ItemObj.LocateData(mtrl);
-                                using (var mtrattributes = ItemObj.GetTable("CCCMTRLATTRIBUTES"))
-                                {
-                                    var attribute = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault().SoftOneId;
-                                    var attributevalue = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault()?.Values.Where(v => v.Code.Trim() == recommended.AttributeCode.Trim()).FirstOrDefault().SoftOneId;
-
-                                    if (recommended.Action == "INSERT")
-                                    {
-                                        if (attribute == 0 || attributevalue == 0)
-                                        {
-                                            logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Softone." + Environment.NewLine;
-                                            continue;
-                                        }
-                                        else
-                                        {
-                                            mtrattributes.Current.Append();
-                                            mtrattributes.Current["MTRATTRIBUTE"] = attribute;
-                                            mtrattributes.Current["MTRATTRIBUTELN"] = attributevalue;
-                                            mtrattributes.Current.Post();
-                                        }
-                                    }
-                                    else if (recommended.Action == "DELETE")
-                                    {
-                                        if (attribute == 0 || attributevalue == 0)
-                                        {
-                                            logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Softone." + Environment.NewLine;
-                                            continue;
-                                        }
-                                        else
-                                        {
-                                            var recNo1 = -1;
-                                            for (var i = 0; i < mtrattributes.Count; i++)
-                                            {
-                                                var recmtratrtribute = Convert.ToInt32(mtrattributes[i, "MTRATTRIBUTE"]);
-                                                var recattributevalue = Convert.ToInt32(mtrattributes[i, "MTRATTRIBUTELN"]);
-                                                if (recmtratrtribute == attribute && recattributevalue == attributevalue)
-                                                {
-                                                    recNo1 = i;
-                                                    break;
-                                                }
-                                            }
-                                            mtrattributes.Current.Edit(recNo1);
-                                            if (recNo1 != -1)
-                                            {
-                                                mtrattributes.Current.Delete();
-                                            }
-                                            else
-                                            {
-                                                logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Είδος «{recommended.ItemCode}»." + Environment.NewLine;
-                                            }
-                                        }
-                                    }
-                                }
-                                ItemObj.PostData();
+                                logs_remarks += $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Softone." + Environment.NewLine;
+                                continue;
                             }
+                            var company = _xSupport.ConnectionInfo.CompanyId;
+                            if (recommended.Action == "INSERT")
+                            {
+                                var sql = $@"IF NOT EXISTS (SELECT 1 FROM CCCMTRLATTRIBUTES WHERE MTRL = {mtrl} AND MTRATTRIBUTE = {attribute} AND MTRATTRIBUTELN = {attributeValue} AND COMPANY = {company})
+                                            BEGIN
+			                                    DECLARE @LineNum INT;
+			                                    SELECT @LineNum = ISNULL(MAX(LINENUM), 0) + 1 FROM CCCMTRLATTRIBUTES WITH (UPDLOCK, HOLDLOCK) WHERE MTRL = {mtrl};
+                                                INSERT INTO CCCMTRLATTRIBUTES (LINENUM,MTRL,MTRATTRIBUTE,MTRATTRIBUTELN,COMPANY)
+                                                VALUES(@LineNum,{mtrl},{attribute},{attributeValue},{company})
+                                            END";
+                                _xSupport.ExecuteSQL(sql);
+                            }
+                            else if (recommended.Action == "DELETE")
+                            {
+                                var sql = $@"IF EXISTS (SELECT 1 FROM CCCMTRLATTRIBUTES WHERE MTRL = {mtrl} AND MTRATTRIBUTE = {attribute} AND MTRATTRIBUTELN = {attributeValue} AND COMPANY = {company})
+                                            BEGIN
+                                                DELETE FROM CCCMTRLATTRIBUTES WHERE MTRL = {mtrl} AND MTRATTRIBUTE = {attribute} AND MTRATTRIBUTELN = {attributeValue} AND COMPANY = {company}
+                                            END";
+                                _xSupport.ExecuteSQL(sql);
+                            }
+                            //09/11/2026
+                            //using (var ItemObj = _xSupport.CreateModule("ITEM;Items Mothercare"))
+                            //{
+                            //    ItemObj.LocateData(mtrl);
+                            //    using (var mtrattributes = ItemObj.GetTable("CCCMTRLATTRIBUTES"))
+                            //    {
+                            //        var attribute = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault().SoftOneId;
+                            //        var attributevalue = attribute_list.Where(x => x.Code.Trim() == "56").FirstOrDefault()?.Values.Where(v => v.Code.Trim() == recommended.AttributeCode.Trim()).FirstOrDefault().SoftOneId;
+
+                            //        if (recommended.Action == "INSERT")
+                            //        {
+                            //            if (attribute == 0 || attributevalue == 0)
+                            //            {
+                            //                logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Softone." + Environment.NewLine;
+                            //                continue;
+                            //            }
+                            //            else
+                            //            {
+                            //                mtrattributes.Current.Append();
+                            //                mtrattributes.Current["MTRATTRIBUTE"] = attribute;
+                            //                mtrattributes.Current["MTRATTRIBUTELN"] = attributevalue;
+                            //                mtrattributes.Current.Post();
+                            //            }
+                            //        }
+                            //        else if (recommended.Action == "DELETE")
+                            //        {
+                            //            if (attribute == 0 || attributevalue == 0)
+                            //            {
+                            //                logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Softone." + Environment.NewLine;
+                            //                continue;
+                            //            }
+                            //            else
+                            //            {
+                            //                var recNo1 = -1;
+                            //                for (var i = 0; i < mtrattributes.Count; i++)
+                            //                {
+                            //                    var recmtratrtribute = Convert.ToInt32(mtrattributes[i, "MTRATTRIBUTE"]);
+                            //                    var recattributevalue = Convert.ToInt32(mtrattributes[i, "MTRATTRIBUTELN"]);
+                            //                    if (recmtratrtribute == attribute && recattributevalue == attributevalue)
+                            //                    {
+                            //                        recNo1 = i;
+                            //                        break;
+                            //                    }
+                            //                }
+                            //                mtrattributes.Current.Edit(recNo1);
+                            //                if (recNo1 != -1)
+                            //                {
+                            //                    mtrattributes.Current.Delete();
+                            //                }
+                            //                else
+                            //                {
+                            //                    logs_remarks = logs_remarks + $"Το Attribute «{recommended.AttributeCode}» δεν βρέθηκε στο Είδος «{recommended.ItemCode}»." + Environment.NewLine;
+                            //                }
+                            //            }
+                            //        }
+                            //    }
+                            //    ItemObj.PostData();
+                            //}
                         }
                         else
                         {

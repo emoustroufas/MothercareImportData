@@ -16,24 +16,24 @@ namespace MothercareImportData.Models
         public string EnglishDescription { get; set; } //Αγγλικη περιγραφή
         public string Comments { get; set; } //Σχόλια
         public int UnitOfMeasure { get; set; } //Μονάδα μέτρησης
-        public int PackageQuantity { get; set; } //Τεμάχια συσκευασίας
+        public double PackageQuantity { get; set; } //Τεμάχια συσκευασίας
         public int ComposedOfQuantity { get; set; } //Από πόσα τεμάχια αποτελείται
-        public int Division { get; set; } //Division
-        public int Department { get; set; } //Department
-        public int Subdept { get; set; } //Subdept
-        public int Class { get; set; } //Class
+        public string Division { get; set; } //Division
+        public string Department { get; set; } //Department
+        public string Subdept { get; set; } //Subdept
+        public string Class { get; set; } //Class
         public int Year { get; set; } //Έτος
         public int Season { get; set; } //Εποχή
         public int StatisticalYear { get; set; } //Στατιστικό έτος
         public string StyleNo { get; set; } //Style No
-        public int SizeGuide { get; set; } //Μεγεθολόγιο
+        public string SizeGuide { get; set; } //Μεγεθολόγιο
         public string Size { get; set; } //Size
         public string Color { get; set; } //Color
-        public int Brand { get; set; } //Brand
-        public int House { get; set; } //Οίκος
+        public string Brand { get; set; } //Brand
+        public string House { get; set; } //Οίκος
         public int VatCategory { get; set; } //Vat category
         public int Phase { get; set; } //Φάση
-        public int Seasonality { get; set; } //Εποχικότητα
+        public string Seasonality { get; set; } //Εποχικότητα
         public int ListUp { get; set; } //ListUp
         public DateTime Outlet { get; set; } //OUTLET
         public double NetWeight { get; set; } //Καθαρό βάρος
@@ -43,7 +43,7 @@ namespace MothercareImportData.Models
         public string Collection { get; set; } //Συλλογή
         public string CommercialCollection { get; set; } //Εμπ. συλλογή
         public string Bu { get; set; } //BU
-        public int ItemType { get; set; } //Τύπος Είδους
+        public string ItemType { get; set; } //Τύπος Είδους
         public string AccountingType { get; set; } //Τύπος για λογιστική
         public string ImagePath { get; set; } //Image path
         public int RestockWithPackage { get; set; } //Ανεφοδιασμός με συσκευασία
@@ -62,5 +62,22 @@ namespace MothercareImportData.Models
         public int ToBePublishedInSkroutz { get; set; } //TO_BE_PUBLISHED_IN_SKROUTZ
         public int ToBePublishedInPublic { get; set; } //TO_BE_PUBLISHED_IN_PUBLIC
         public int ExtendedCollection { get; set; } //Διευρυμένη Συλλογή
+    }
+    public class ItemMasterSyncResult
+    {
+        public List<ItemMasterRecord> NewItems { get; set; }
+            = new List<ItemMasterRecord>();
+        public List<ItemMasterChange> UpdatedItems { get; set; }
+            = new List<ItemMasterChange>();
+        public List<ItemMasterRecord> UnchangedItems { get; set; }
+            = new List<ItemMasterRecord>();
+    }
+
+    public class ItemMasterChange
+    {
+        public ItemMasterRecord ExcelItem { get; set; }
+        public ItemMasterRecord SqlItem { get; set; }
+        public List<string> ChangedFields { get; set; }
+            = new List<string>();
     }
 }
