@@ -59,6 +59,7 @@ namespace MothercareImportData
         private List<SimilarItemRecord> similarItems;       
         private List<SizeGuideRecord> sizeGuides;
         private List<SeasonalityRecord> seasonalities;
+        private List<SeasonRecord> seasons;
         private List<HouseRecord> houses;
         private List<SupBarcodeRecord> supbarcodes;
         private List<SizeRecord> sizes;
@@ -134,6 +135,7 @@ namespace MothercareImportData
                 var filePath = Convert.ToString(impparams.Current["PATH"]);
                 var fileName = Path.GetFileName(filePath);
                 var numLinesToRemove = 0;
+                var reloadsqldata = false;
 
                 //logs - Παρατηρήσεις Εργασίας
                 var logs_remarks = "";
@@ -163,12 +165,13 @@ namespace MothercareImportData
                 divisions = ExcelFileService.GetExcelData<DivisionRecord>(excelData, firstLineInUse);
                 if (divisions.Count > 0)
                 {
-                    var differences = divisions.Where(d => !division_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = divisions.Where(d => !division_list.Any(s => s.Code == d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Division ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog =softoneService.CreateDivision(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Department
@@ -181,12 +184,13 @@ namespace MothercareImportData
                 departments = ExcelFileService.GetExcelData<DepartmentRecord>(excelData, firstLineInUse);
                 if (departments.Count > 0)
                 {
-                    var differences = departments.Where(d => !department_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = departments.Where(d => !department_list.Any(s => s.Code == d.Code && d.Code != "") && d.Code !="").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Department ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateDepartment(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Subdepartment
@@ -199,12 +203,13 @@ namespace MothercareImportData
                 subdepartments = ExcelFileService.GetExcelData<SubdepartmentRecord>(excelData, firstLineInUse);
                 if (subdepartments.Count > 0)
                 {
-                    var differences = subdepartments.Where(d => !subdepartment_list.Any(s => s.Code == d.DepartmentCode + "-" + d.Code && d.Code != "")).ToList();
+                    var differences = subdepartments.Where(d => !subdepartment_list.Any(s => s.Code == d.DepartmentCode + "-" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Subdepartment ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateSubdepartment(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Class
@@ -217,12 +222,13 @@ namespace MothercareImportData
                 classes = ExcelFileService.GetExcelData<ClassRecord>(excelData, firstLineInUse);
                 if (classes.Count > 0)
                 {
-                    var differences = classes.Where(d => !class_list.Any(s => s.Code == d.DepartmentCode + "-" + d.SubdeptCode + "-" + d.Code && d.Code != "")).ToList();
+                    var differences = classes.Where(d => !class_list.Any(s => s.Code == d.DepartmentCode + "-" + d.SubdeptCode + "-" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Class ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateClass(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Brand
@@ -235,12 +241,13 @@ namespace MothercareImportData
                 brands = ExcelFileService.GetExcelData<BrandRecord>(excelData, firstLineInUse);
                 if (brands.Count > 0)
                 {
-                    var differences = brands.Where(d => !brand_list.Any(s => s.Code == "MC" + d.Code && d.Code != "")).ToList();
+                    var differences = brands.Where(d => !brand_list.Any(s => s.Code == "MC" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Brand ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateBrand(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Συλλογή
@@ -253,12 +260,13 @@ namespace MothercareImportData
                 collections = ExcelFileService.GetExcelData<CollectionRecord>(excelData, firstLineInUse);
                 if (collections.Count > 0)
                 {
-                    var differences = collections.Where(d => !collection_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = collections.Where(d => !collection_list.Any(s => s.Code == d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Συλλογή ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateCollection(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Εμπορική Συλλογή
@@ -271,12 +279,13 @@ namespace MothercareImportData
                 commercialCollections = ExcelFileService.GetExcelData<CommercialCollectionRecord>(excelData, firstLineInUse);
                 if (commercialCollections.Count > 0)
                 {
-                    var differences = commercialCollections.Where(d => !commercialcollection_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = commercialCollections.Where(d => !commercialcollection_list.Any(s => s.Code == d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Εμπορική Συλλογή ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateCommercialCollection(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //BU
@@ -289,12 +298,13 @@ namespace MothercareImportData
                 businessUnits = ExcelFileService.GetExcelData<BuRecord>(excelData, firstLineInUse);
                 if (businessUnits.Count > 0)
                 {
-                    var differences = businessUnits.Where(d => !busunit_list.Any(s => s.Code == "MC" + d.Code && d.Code != "")).ToList();
+                    var differences = businessUnits.Where(d => !busunit_list.Any(s => s.Code == "MC" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή BU ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateBusinessUnit(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Τύπος Είδους
@@ -307,12 +317,13 @@ namespace MothercareImportData
                 itemTypes = ExcelFileService.GetExcelData<ItemTypeRecord>(excelData, firstLineInUse);
                 if (itemTypes.Count > 0)
                 {
-                    var differences = itemTypes.Where(d => !itemtype_list.Any(s => s.Code == "MC" + d.Code && d.Code != "")).ToList();
+                    var differences = itemTypes.Where(d => !itemtype_list.Any(s => s.Code == "MC" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Αρχείου Τύπος Είδους ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateItemType(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Τύπος για Λογιστική
@@ -325,12 +336,13 @@ namespace MothercareImportData
                 accountingTypes = ExcelFileService.GetExcelData<AccountingTypeRecord>(excelData, firstLineInUse);
                 if (accountingTypes.Count > 0)
                 {
-                    var differences = accountingTypes.Where(d => !accountingtype_list.Any(s => s.Code == "MC" + d.Code && d.Code != "")).ToList();
+                    var differences = accountingTypes.Where(d => !accountingtype_list.Any(s => s.Code == "MC" + d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Τύπος για Λογιστική ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateAccountingType(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Μεγεθολόγιο
@@ -343,7 +355,7 @@ namespace MothercareImportData
                 sizeGuides = ExcelFileService.GetExcelData<SizeGuideRecord>(excelData, firstLineInUse);
                 if (sizeGuides.Count > 0)
                 {
-                    var differences = sizeGuides.Where(d => !sizeguide_list.Any(s => s.Code == d.Code && d.Code != "")).ToList();
+                    var differences = sizeGuides.Where(d => !sizeguide_list.Any(s => s.Code == d.Code && d.Code != "") && d.Code != "").ToList();
                     if (differences.Count > 0)
                     {
                         logs_remarks = logs_remarks + $"Εισαγωγή Μεγεθολόγιο ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
@@ -351,6 +363,7 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
                         sqlData = softoneService.GetSqlData();
                         sizeguide_list = sqlData.Where(x => x.Obj == "sizeguide").ToList();
+                        reloadsqldata = true;
                     }
                 }
                 //Μεγέθη
@@ -373,6 +386,7 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
                         sqlData = softoneService.GetSqlData();
                         size_list = sqlData.Where(x => x.Obj == "size").ToList();
+                        reloadsqldata = true;
                     }
                     var similarities = sizes.Where(d => size_list.Any(s => s.Code == d.Code)).ToList();
                     if(similarities.Count>0)
@@ -380,6 +394,7 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + $"Ενημέρωση Μεγέθη ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.UpdateSizeAttributes(sizes,size_list,sizeguide_list);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Εποχικότητα
@@ -398,6 +413,26 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + $"Εισαγωγή Εποχικότητα ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateSeasonality(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
+                    }
+                }
+                //Initial season - Current season
+                logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Σεζόν ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                excelData = excelClient.ExportExcelData("Initial season");
+                if (excelData.Count > 0)
+                {
+                    excelData.RemoveRange(0, numLinesToRemove);
+                }
+                seasons = ExcelFileService.GetExcelData<SeasonRecord>(excelData, firstLineInUse);
+                if (seasons.Count > 0)
+                {
+                    var differences = seasons.Where(d => !season_list.Any(s => s.Name == d.Description && d.Description != "")).ToList();
+                    if (differences.Count > 0)
+                    {
+                        logs_remarks = logs_remarks + $"Εισαγωγή Σεζόν ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                        var execlog = softoneService.CreateSeason(differences);
+                        logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
                 }
                 //Οίκος
@@ -416,7 +451,12 @@ namespace MothercareImportData
                         logs_remarks = logs_remarks + $"Εισαγωγή Οίκος ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateHouse(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
                     }
+                }
+                if (reloadsqldata)
+                {
+                    sqlData = softoneService.GetSqlData();
                 }
                 //Αρχείο Ειδών
                 logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Ειδών ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
@@ -464,6 +504,7 @@ namespace MothercareImportData
                     //06/11/2026 - Προσθήκη ελέγχου για αλλαγές στα πεδία των ειδών και ενημέρωση μόνο των διαφορών
                     var sqlitemdata = softoneService.GetItemMasterRecords();
                     var syncResult = CompareItemMasterRecords(items, sqlitemdata);
+                    var test = sqlitemdata.Where(x => x.Code == "0000600003136").ToList();
                     // Νέα είδη για INSERT
                     var newItems = syncResult.NewItems;
                     // Είδη για UPDATE
@@ -615,25 +656,23 @@ namespace MothercareImportData
         "Department",
         "Subdept",
         "Class",
-        "Year",
-        "Season",
-        "StatisticalYear",
+        "InitialSeason",
+        "CurrentSeason",
         "StyleNo",
         "SizeGuide",
         "Size",
-        "House",
+        "Color",
         "Brand",
         "VatCategory",
         "Phase",
         "Seasonality",
-        "ListUp",
+        "CommercialStatus",
         "Outlet",
         "NetWeight",
         "CountryOfOrigin",
         "Intrastat",
         "Status",
         "Collection",
-        "CommercialCollection",
         "Bu",
         "ItemType",
         "RestockWithPackage",
@@ -705,6 +744,10 @@ namespace MothercareImportData
                     if (propertyname == "UnitOfMeasure")
                     {
                         excelValue = Convert.ToInt32(excelValue) == 0 ? 1 : excelValue;
+                    }
+                    if (propertyname == "PackageQuantity")
+                    {
+                        excelValue = Convert.ToDouble(excelValue) == 0 ? (double)1 : excelValue;
                     }
                     var sqlValue = property.GetValue(sqlItem);
                     if (!AreValuesEqual(excelValue, sqlValue))

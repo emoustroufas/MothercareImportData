@@ -214,6 +214,178 @@ namespace MothercareImportData
                     var softOneProductAttributes = softoneService.GetSqlProductAttributeData();
                     var result = new List<ProductAttributeRecord>();
                     var deleteRecords = new List<ProductAttributeDeleteRecord>();
+
+                    //23/11/2026
+                    // ==================================================
+                    // 1. EXCEL LOOKUPS
+                    // ==================================================
+                    // Προϊόντα του Excel
+                    var excelProducts = new HashSet<string>(excelProductAttributes.Select(x => (x.ProductCode ?? "").Trim()),StringComparer.OrdinalIgnoreCase);
+                    // Product + Attribute
+                    var excelAttributeKeys = new HashSet<string>(excelProductAttributes.Select(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim())),StringComparer.OrdinalIgnoreCase);
+                    // Product + Attribute + Value
+                    var excelValueKeys = new HashSet<string>(excelProductAttributes.Select(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim(),(x.AttributeValueCode ?? "").Trim())),StringComparer.OrdinalIgnoreCase);
+                    // Product + Attribute + Language
+                    // Μόνο μεταφράσεις με περιεχόμενο
+                    var excelTranslationKeys = new HashSet<string>(excelProductAttributes.Where(x => !string.IsNullOrWhiteSpace(x.FreeText)).Select(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim(),x.LanguageCode)),StringComparer.OrdinalIgnoreCase);
+                    // ==================================================
+                    // 2. DATABASE LOOKUPS
+                    // ==================================================
+                    var dbAttributeKeys = new HashSet<string>(softOneProductAttributes.Select(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim())),StringComparer.OrdinalIgnoreCase);
+                    var dbValueKeys = new HashSet<string>(softOneProductAttributes.Select(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim(),(x.AttributeValueCode ?? "").Trim())),StringComparer.OrdinalIgnoreCase);
+                    // Product + Attribute + Language
+                    var dbTranslationLookup = softOneProductAttributes.Where(x => !string.IsNullOrWhiteSpace(x.FreeText)).GroupBy(x => string.Join("|",(x.ProductCode ?? "").Trim(),(x.AttributeCode ?? "").Trim(),x.LanguageCode))
+                        .ToDictionary(x => x.Key,x => (x.First().FreeText ?? "").Trim(),StringComparer.OrdinalIgnoreCase);
+                    // ==================================================
+                    // 3. INSERT / UPDATE
+                    // ==================================================
+                    // Αποφυγή διπλών εγγραφών στο result
+                    var resultKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var excel in excelProductAttributes)
+                    {
+                        string productCode = (excel.ProductCode ?? "").Trim();
+                        string attributeCode = (excel.AttributeCode ?? "").Trim();
+                        string valueCode = (excel.AttributeValueCode ?? "").Trim();
+                        // ----------------------------------------------
+                        // ATTRIBUTE VALUE
+                        // ----------------------------------------------
+                        if (!string.IsNullOrWhiteSpace(valueCode))
+                        {
+                            string valueKey = string.Join("|",productCode, attributeCode, valueCode);
+                            // Δεν υπάρχει στη βάση -> INSERT
+                            if (!dbValueKeys.Contains(valueKey))
+                            {
+                                if (resultKeys.Add(valueKey))
+                                    result.Add(excel);
+                            }
+                            continue;
+                        }
+                        // ----------------------------------------------
+                        // FREE TEXT / TRANSLATION
+                        // ----------------------------------------------
+                        if (!string.IsNullOrWhiteSpace(excel.FreeText))
+                        {
+                            string translationKey = string.Join("|",productCode, attributeCode, excel.LanguageCode);
+                            string excelDescription = excel.FreeText.Trim();
+                            // Δεν υπάρχει μετάφραση στη βάση -> INSERT
+                            if (!dbTranslationLookup.ContainsKey(translationKey))
+                            {
+                                if (resultKeys.Add(translationKey))
+                                    result.Add(excel);
+                            }
+                            // Υπάρχει αλλά έχει διαφορετικό κείμενο -> UPDATE
+                            else if (!string.Equals(dbTranslationLookup[translationKey],excelDescription,StringComparison.Ordinal))
+                            {
+                                if (resultKeys.Add(translationKey))
+                                    result.Add(excel);
+                            }
+                        }
+                    }
+                    // ==================================================
+                    // 4. DELETE
+                    // ==================================================
+                    var deleteKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var db in softOneProductAttributes)
+                    {
+                        string productCode = (db.ProductCode ?? "").Trim();
+                        string attributeCode = (db.AttributeCode ?? "").Trim();
+                        string valueCode = (db.AttributeValueCode ?? "").Trim();
+                        // Δεν διαγράφουμε ολόκληρα είδη που απουσιάζουν
+                        // από το Excel
+                        if (!excelProducts.Contains(productCode))
+                            continue;
+                        string attributeKey = string.Join("|",productCode, attributeCode);
+                        // ----------------------------------------------
+                        // DELETE ENTIRE ATTRIBUTE
+                        // ----------------------------------------------
+                        if (!excelAttributeKeys.Contains(attributeKey))
+                        {
+                            string deleteKey = "ATTRIBUTE|" + attributeKey;
+
+                            if (deleteKeys.Add(deleteKey))
+                            {
+                                deleteRecords.Add(new ProductAttributeDeleteRecord
+                                {
+                                    ProductCode = productCode,
+                                    AttributeCode = attributeCode,
+                                    Action = "DELETE_ATTRIBUTE"
+                                });
+                            }
+
+                            continue;
+                        }
+                        // ----------------------------------------------
+                        // DELETE ATTRIBUTE VALUE
+                        // ----------------------------------------------
+                        if (!string.IsNullOrWhiteSpace(valueCode))
+                        {
+                            string valueKey = string.Join("|",productCode, attributeCode, valueCode);
+                            if (!excelValueKeys.Contains(valueKey))
+                            {
+                                string deleteKey = "VALUE|" + valueKey;
+                                if (deleteKeys.Add(deleteKey))
+                                {
+                                    deleteRecords.Add(new ProductAttributeDeleteRecord
+                                    {
+                                        ProductCode = productCode,
+                                        AttributeCode = attributeCode,
+                                        AttributeValueCode = valueCode,
+                                        DeleteAttribute = true,
+                                        Action = "DELETE_VALUE"
+                                    });
+                                }
+                            }
+                            continue;
+                        }
+                        // ----------------------------------------------
+                        // DELETE TRANSLATION
+                        // ----------------------------------------------
+                        if (!string.IsNullOrWhiteSpace(db.FreeText))
+                        {
+                            string translationKey = string.Join("|",productCode, attributeCode, db.LanguageCode);
+                            if (!excelTranslationKeys.Contains(translationKey))
+                            {
+                                string deleteKey = "TRANSLATION|" + translationKey;
+                                if (deleteKeys.Add(deleteKey))
+                                {
+                                    deleteRecords.Add(new ProductAttributeDeleteRecord
+                                    {
+                                        ProductCode = productCode,
+                                        AttributeCode = attributeCode,
+                                        LanguageCode = db.LanguageCode,
+                                        DeleteAttribute = false,
+                                        Action = "DELETE_TRANSLATION"
+                                    });
+                                }
+                            }
+                        }
+                    }
+                    // ==================================================
+                    // INSERT / UPDATE
+                    // ==================================================
+                    if (result.Count > 0)
+                    {
+                        logs_remarks +=$"Εισαγωγή / Ενημέρωση Attributes " +$"({result.Count} εγγραφές) " +$"({DateTime.Now:dd/MM/yyyy HH:mm:ss})" +Environment.NewLine;
+                        var execlog = softoneService.CreateUpdateProductAttributesNew(result, sqlData, softOneAttributes);
+                        logs_remarks += execlog + Environment.NewLine;
+                    }
+                    // ==================================================
+                    // DELETE
+                    // ==================================================
+                    if (deleteRecords.Count > 0)
+                    {
+                        int deleteValues = deleteRecords.Count(x => x.Action == "DELETE_VALUE");
+                        int deleteAttributes = deleteRecords.Count(x => x.Action == "DELETE_ATTRIBUTE");
+                        int deleteTranslations = deleteRecords.Count(x => x.Action == "DELETE_TRANSLATION");
+                        logs_remarks +=$"Διαγραφή Attributes " +$"({deleteValues} τιμές, " +$"{deleteAttributes} Attributes, " +$"{deleteTranslations} μεταφράσεις) " +$"({DateTime.Now:dd/MM/yyyy HH:mm:ss})" +Environment.NewLine;
+                        var execlog = softoneService.DeleteProductAttributes(deleteRecords, sqlData, softOneAttributes);
+                        logs_remarks += execlog + Environment.NewLine;
+                    }
+
+
+
+
+                    /*
                     // ==================================================
                     // 1. EXCEL LOOKUPS
                     // ==================================================
@@ -321,6 +493,9 @@ namespace MothercareImportData
                         var execlog = softoneService.DeleteProductAttributes(deleteRecords, sqlData, softOneAttributes);
                         logs_remarks += execlog + Environment.NewLine;
                     }
+                    */
+
+
                 }
                 /*
                 logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Attributes Per Product ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;

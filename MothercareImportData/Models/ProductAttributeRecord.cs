@@ -50,7 +50,9 @@ namespace MothercareImportData.Models
     {
         public string ProductCode { get; set; }
         public string AttributeCode { get; set; }
+        public string AttributeValueCode { get; set; }
         public int LanguageCode { get; set; }
         public bool DeleteAttribute { get; set; }
+        public string Action { get; set; }
     }
 }

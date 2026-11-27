@@ -74,12 +74,14 @@ namespace MothercareImportData.Services
                             ISNULL(M.NAME1,'') AS EnglishDescription,
                             ISNULL(M.REMARKS,'') AS Comments,
                             CASE M.MTRUNIT1 WHEN 101 THEN 1 WHEN 120 THEN 2 WHEN 150 THEN 4 WHEN 140 THEN 6 ELSE 1 END AS UnitOfMeasure,
-                            CASE WHEN M.MTRUNIT1 = M.MTRUNIT2 THEN 0 ELSE ISNULL(M.MU21,1) END AS PackageQuantity,
+                            CASE WHEN M.MTRUNIT1 = M.MTRUNIT2 THEN 1 ELSE ISNULL(M.MU21,1) END AS PackageQuantity,
                             ISNULL(M.CCCCOMPOSEDOFQTY ,0)AS ComposedOfQuantity,
                             ISNULL(D.CODE,'') AS Division,
                             ISNULL(DP.CODE ,'') AS Department,
-                            RIGHT(ISNULL(SB.CODE,''), CHARINDEX('-', REVERSE(ISNULL(SB.CODE,''))) - 1) AS Subdept,
-                            RIGHT(ISNULL(C.CODE,''), CHARINDEX('-', REVERSE(ISNULL(C.CODE,''))) - 1) AS Class,
+                            CASE WHEN ISNULL(SB.CODE,'') <>'' THEN RIGHT(ISNULL(SB.CODE,''), CHARINDEX('-', REVERSE(ISNULL(SB.CODE,''))) - 1) ELSE '' END AS Subdept,
+                            CASE WHEN ISNULL(C.CCCCODE2,ISNULL(C.CODE, '')) <>'' THEN RIGHT(ISNULL(C.CCCCODE2,ISNULL(C.CODE, '')), CHARINDEX('-', REVERSE(ISNULL(C.CCCCODE2,ISNULL(C.CODE, '')))) - 1) ELSE '' END AS Class,
+                            ISNULL(INS.NAME,'') AS InitialSeason,
+                            ISNULL(CS.NAME,'') AS CurrentSeason,
                             M.CCCYEAR AS Year,
                             M.CCCQUARTER AS Season,
                             M.CCCCURYEAR AS StatisticalYear,
@@ -91,7 +93,7 @@ namespace MothercareImportData.Services
                             CASE M.VAT WHEN 140 THEN 1 WHEN 1060 THEN 2 WHEN 1131 THEN 3 WHEN 0 THEN 4  ELSE 1 END AS VatCategory,
                             M.CCCFASI AS Phase,
                             ISNULL(SE.CODE,'') AS Seasonality,
-                            M.CCCLISTUP AS ListUp,
+                            M.CCCCOMMERCIALSTATUS AS CommercialStatus,
                             M.CCCOUTLET AS Outlet,
                             M.GWEIGHT AS NetWeight,
                             ISNULL(CO.SHORTCUT,'') AS CountryOfOrigin,
@@ -120,15 +122,23 @@ namespace MothercareImportData.Services
                             FROM MTRL M
                             LEFT JOIN MTREXTRA ME ON ME.MTRL=M.MTRL
                             LEFT JOIN CCCDIVISION D ON D.CCCDIVISION=M.CCCDIVISION
+                            /*
                             LEFT JOIN CCCDEPARTMENT DP ON DP.CCCDEPARTMENT =M.CCCDEPARTMENT
                             LEFT JOIN CCCSUBDEPT SB ON SB.CCCSUBDEPT=M.CCCSUBDEPT
                             LEFT JOIN CCCCLASS C ON C.CCCCLASS=M.CCCCLASS
+                            */
+                            LEFT JOIN MTRMARK DP ON DP.MTRMARK =M.MTRMARK
+							LEFT JOIN MTRMODEL SB ON SB.MTRMODEL = M.MTRMODEL
+							LEFT JOIN MTRGROUP C ON C.MTRGROUP = M.MTRGROUP
+
                             LEFT JOIN MTRMANFCTR MN ON MN.MTRMANFCTR=M.MTRMANFCTR
                             LEFT JOIN CCCSIZEGUIDE SG ON SG.CCCSIZEGUIDE=M.CCCSIZEGUIDE
                             LEFT JOIN CCCMCSIZE S ON S.CCCMCSIZE = M.CCCMCSIZE
                             LEFT JOIN CCCBRAND B ON B.CCCBRAND =M.CCCBRAND
                             LEFT JOIN CCCHOUSE H ON H.CCCHOUSE=M.CCCHOUSE
                             LEFT JOIN CCCSEASONALITY SE ON SE.CCCSEASONALITY=M.CCCSEASONALITY
+                            LEFT JOIN MTRSEASON CS ON CS.MTRSEASON = M.MTRSEASON
+                            LEFT JOIN MTRSEASON INS ON INS.MTRSEASON = M.CCCINITIALSEASON
                             LEFT JOIN COUNTRY CO ON CO.COUNTRY=M.COUNTRY
                             LEFT JOIN INTRASTAT I ON I.INTRASTAT=M.INTRASTAT
                             LEFT JOIN UTBL04 U4 ON U4.UTBL04=ME.UTBL04
@@ -161,25 +171,27 @@ namespace MothercareImportData.Services
                                 Department = ds.GetAsString(i, "Department"),
                                 Subdept = ds.GetAsString(i, "Subdept"),
                                 Class = ds.GetAsString(i, "Class"),
-                                Year = ds.GetAsInteger(i, "Year"),
-                                Season = ds.GetAsInteger(i, "Season"),
-                                StatisticalYear = ds.GetAsInteger(i, "StatisticalYear"),
+                                //Year = ds.GetAsInteger(i, "Year"),
+                                //Season = ds.GetAsInteger(i, "Season"),
+                                //StatisticalYear = ds.GetAsInteger(i, "StatisticalYear"),
+                                InitialSeason = ds.GetAsString(i, "InitialSeason"),
+                                CurrentSeason = ds.GetAsString(i, "CurrentSeason"),
                                 StyleNo = ds.GetAsString(i, "StyleNo"),
                                 SizeGuide = ds.GetAsString(i, "SizeGuide"),
                                 Size = ds.GetAsString(i, "Size"),
-                                House = ds.GetAsString(i, "House"),
+                                //House = ds.GetAsString(i, "House"),
                                 Brand = ds.GetAsString(i, "Brand"),
                                 VatCategory = ds.GetAsInteger(i, "VatCategory"),
                                 Phase = ds.GetAsInteger(i, "Phase"),
                                 Seasonality = ds.GetAsString(i, "Seasonality"),
-                                ListUp = ds.GetAsInteger(i, "ListUp"),
+                                CommercialStatus = ds.GetAsInteger(i, "CommercialStatus"),//ListUp = ds.GetAsInteger(i, "ListUp"),
                                 Outlet = ds.GetAsDateTime(i, "Outlet"),
                                 NetWeight = ds.GetAsFloat(i, "NetWeight"),
                                 CountryOfOrigin = ds.GetAsString(i, "CountryOfOrigin"),
                                 Intrastat = ds.GetAsString(i, "Intrastat"),
                                 Status = ds.GetAsInteger(i, "Status"),
                                 Collection = ds.GetAsString(i, "Collection"),
-                                CommercialCollection = ds.GetAsString(i, "CommercialCollection"),
+                                //CommercialCollection = ds.GetAsString(i, "CommercialCollection"),
                                 Bu = ds.GetAsString(i, "Bu"),
                                 ItemType = ds.GetAsString(i, "ItemType"),
                                 RestockWithPackage = ds.GetAsInteger(i, "RestockWithPackage"),
@@ -215,9 +227,16 @@ namespace MothercareImportData.Services
             var sqldata = new List<SqlData>();
             var query = $@"SELECT 'theme' AS OBJ,MTRMANFCTR AS ID,CODE,NAME, NULL AS FLG1 FROM MTRMANFCTR WHERE ISACTIVE=1 AND COMPANY={_xSupport.ConnectionInfo.CompanyId} 
                             UNION ALL SELECT 'division' AS OBJ, CCCDIVISION AS ID, CODE, NAME, NULL AS FLG1 FROM CCCDIVISION WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}  
+                            /*
                             UNION ALL SELECT 'department' AS OBJ, CCCDEPARTMENT AS ID, CODE, NAME, NULL AS FLG1 FROM CCCDEPARTMENT WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}  
                             UNION ALL SELECT 'subdept' AS OBJ, CCCSUBDEPT AS ID, CODE, NAME, NULL AS FLG1 FROM CCCSUBDEPT WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}  
                             UNION ALL SELECT 'class' AS OBJ, CCCCLASS AS ID, CODE, NAME, NULL AS FLG1 FROM CCCCLASS WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}  
+                            */
+
+                            UNION ALL SELECT 'department' AS OBJ, MTRMARK AS ID, CODE, NAME, NULL AS FLG1 FROM MTRMARK WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}
+                            UNION ALL SELECT 'subdept' AS OBJ, MTRMODEL AS ID, CODE, NAME, NULL AS FLG1 FROM MTRMODEL WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND SODTYPE = 51 
+                            UNION ALL SELECT 'class' AS OBJ, MTRGROUP AS ID, ISNULL(CCCCODE2,ISNULL(CODE, '')) AS CODE, NAME, NULL AS FLG1 FROM MTRGROUP WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND SODTYPE = 51
+
                             UNION ALL SELECT 'size' AS OBJ, CCCMCSIZE AS ID, CODE, NAME, CCCSIZEGUIDE AS FLG1 FROM CCCMCSIZE WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId} 
                             UNION ALL SELECT 'color' AS OBJ, CCCCOLOR AS ID, CODE, NAME, NULL AS FLG1 FROM CCCCOLOR WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId}  
                             UNION ALL SELECT 'brand' AS OBJ, CCCBRAND AS ID, CODE, NAME, NULL AS FLG1 FROM CCCBRAND WHERE ISACTIVE = 1 AND COMPANY = {_xSupport.ConnectionInfo.CompanyId} 
@@ -373,6 +392,12 @@ namespace MothercareImportData.Services
                 ProgressNotify(1, 1); //Ξεκινά την μπάρα
                 MarkStage(1); //Γράφει στάδιο					
                 ProgressNotify(2, exceldata.Count); //Χωρίζει την μπάρα σε κομμάτια
+
+                //17/11/2026
+                var queryMaxId = $@"SELECT ISNULL(MAX(MTRMARK), 0) AS MAXID FROM MTRMARK";
+                var dsMaxId = _xSupport.SQL(queryMaxId, null);
+                var maxid = dsMaxId != null ? Convert.ToInt32(dsMaxId) : 0;
+
                 var counter = 0;
                 foreach (var exd in exceldata)
                 {
@@ -380,22 +405,32 @@ namespace MothercareImportData.Services
                     ProgressNotify(3, counter);//Γράφει την πρόοδο στην μπάρα
                     var exdcode = exd.Code;
                     var exdname = exd.Description;
+                    //17/11/2026
+                    maxid += 1;
+
                     try
                     {
-                        using (var ImpObj = _xSupport.CreateModule("CCCDEPARTMENT"))
-                        {
-                            ImpObj.InsertData();
-                            ImpObj.GetTable("CCCDEPARTMENT").Current["CODE"] = exdcode.ToString();
-                            ImpObj.GetTable("CCCDEPARTMENT").Current["NAME"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCDEPARTMENT").Current["NAMEENG"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCDEPARTMENT").Current["ISACTIVE"] = 1;
-                            var divisionId = _xSupport.SQL($"SELECT CCCDIVISION FROM CCCDIVISION WHERE CODE='{exd.Division}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
-                            if (divisionId != null)
-                            {
-                                ImpObj.GetTable("CCCDEPARTMENT").Current["CCCDIVISION"] = divisionId;
-                            }
-                            ImpObj.PostData();
-                        }
+                        //17/11/2026
+                        var divisionId = _xSupport.SQL($"SELECT CCCDIVISION FROM CCCDIVISION WHERE CODE='{exd.Division}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                        var divisionValue = divisionId != null ? Convert.ToInt32(divisionId).ToString() : "NULL";
+                        var updquery = $@"INSERT INTO MTRMARK (MTRMARK, CODE, NAME, SODTYPE, ISACTIVE, COMPANY, CCCDIVISION)
+                                          VALUES ({maxid},'{exdcode}','{exdname.Replace("'", "")}', 51, 1,{_xSupport.ConnectionInfo.CompanyId},{divisionValue})";
+                        _xSupport.ExecuteSQL(updquery);
+
+                        //using (var ImpObj = _xSupport.CreateModule("CCCDEPARTMENT"))
+                        //{
+                        //    ImpObj.InsertData();
+                        //    ImpObj.GetTable("CCCDEPARTMENT").Current["CODE"] = exdcode.ToString();
+                        //    ImpObj.GetTable("CCCDEPARTMENT").Current["NAME"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCDEPARTMENT").Current["NAMEENG"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCDEPARTMENT").Current["ISACTIVE"] = 1;
+                        //    var divisionId = _xSupport.SQL($"SELECT CCCDIVISION FROM CCCDIVISION WHERE CODE='{exd.Division}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                        //    if (divisionId != null)
+                        //    {
+                        //        ImpObj.GetTable("CCCDEPARTMENT").Current["CCCDIVISION"] = divisionId;
+                        //    }
+                        //    ImpObj.PostData();
+                        //}
                     }
                     catch (Exception ex)
                     {
@@ -419,6 +454,12 @@ namespace MothercareImportData.Services
                 ProgressNotify(1, 1); //Ξεκινά την μπάρα
                 MarkStage(1); //Γράφει στάδιο					
                 ProgressNotify(2, exceldata.Count); //Χωρίζει την μπάρα σε κομμάτια
+
+                //17/11/2026
+                var queryMaxId = $@"SELECT ISNULL(MAX(MTRMODEL), 0) AS MAXID FROM MTRMODEL WHERE COMPANY={_xSupport.ConnectionInfo.CompanyId} AND SODTYPE=51";
+                var dsMaxId = _xSupport.SQL(queryMaxId, null);
+                var maxid = dsMaxId != null ? Convert.ToInt32(dsMaxId) : 0;
+
                 var counter = 0;
                 foreach (var exd in exceldata)
                 {
@@ -426,22 +467,41 @@ namespace MothercareImportData.Services
                     ProgressNotify(3, counter);//Γράφει την πρόοδο στην μπάρα
                     var exdcode = exd.Code;
                     var exdname = exd.Description;
+                    //17/11/2026
+                    maxid += 1;
                     try
                     {
-                        using (var ImpObj = _xSupport.CreateModule("CCCSUBDEPT"))
+                        //17/11/2026
+                        using (var ImpObj = _xSupport.CreateModule("ITEMODEL"))
                         {
                             ImpObj.InsertData();
-                            ImpObj.GetTable("CCCSUBDEPT").Current["CODE"] = exd.DepartmentCode + "-" + exdcode;
-                            ImpObj.GetTable("CCCSUBDEPT").Current["NAME"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCSUBDEPT").Current["NAMEENG"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCSUBDEPT").Current["ISACTIVE"] = 1;
-                            var departmentId = _xSupport.SQL($"SELECT CCCDEPARTMENT FROM CCCDEPARTMENT WHERE CODE='{exd.DepartmentCode}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                            ImpObj.GetTable("MTRMODEL").Current["MTRMODEL"] = maxid;
+                            ImpObj.GetTable("MTRMODEL").Current["CODE"] = exd.DepartmentCode + "-" + exdcode;
+                            ImpObj.GetTable("MTRMODEL").Current["NAME"] = exdname.Replace("'", "");
+                            ImpObj.GetTable("MTRMODEL").Current["SODTYPE"] = 51;
+                            ImpObj.GetTable("MTRMODEL").Current["ISACTIVE"] = 1;
+                            var departmentId = _xSupport.SQL($"SELECT MTRMARK FROM MTRMARK WHERE CODE='{exd.DepartmentCode}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
                             if (departmentId != null)
                             {
-                                ImpObj.GetTable("CCCSUBDEPT").Current["CCCDEPARTMENT"] = departmentId;
+                                ImpObj.GetTable("MTRMODEL").Current["CCCDEPARTMENT"] = departmentId;
                             }
                             ImpObj.PostData();
                         }
+
+                        //using (var ImpObj = _xSupport.CreateModule("CCCSUBDEPT"))
+                        //{
+                        //    ImpObj.InsertData();
+                        //    ImpObj.GetTable("CCCSUBDEPT").Current["CODE"] = exd.DepartmentCode + "-" + exdcode;
+                        //    ImpObj.GetTable("CCCSUBDEPT").Current["NAME"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCSUBDEPT").Current["NAMEENG"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCSUBDEPT").Current["ISACTIVE"] = 1;
+                        //    var departmentId = _xSupport.SQL($"SELECT CCCDEPARTMENT FROM CCCDEPARTMENT WHERE CODE='{exd.DepartmentCode}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                        //    if (departmentId != null)
+                        //    {
+                        //        ImpObj.GetTable("CCCSUBDEPT").Current["CCCDEPARTMENT"] = departmentId;
+                        //    }
+                        //    ImpObj.PostData();
+                        //}
                     }
                     catch (Exception ex)
                     {
@@ -465,6 +525,12 @@ namespace MothercareImportData.Services
                 ProgressNotify(1, 1); //Ξεκινά την μπάρα
                 MarkStage(1); //Γράφει στάδιο					
                 ProgressNotify(2, exceldata.Count); //Χωρίζει την μπάρα σε κομμάτια
+
+                //17/11/2026
+                var queryMaxId = $@"SELECT ISNULL(MAX(MTRGROUP), 0) AS MAXID FROM MTRGROUP";
+                var dsMaxId = _xSupport.SQL(queryMaxId, null);
+                var maxid = dsMaxId != null ? Convert.ToInt32(dsMaxId) : 0;
+
                 var counter = 0;
                 foreach (var exd in exceldata)
                 {
@@ -472,22 +538,31 @@ namespace MothercareImportData.Services
                     ProgressNotify(3, counter);//Γράφει την πρόοδο στην μπάρα
                     var exdcode = exd.Code;
                     var exdname = exd.Description;
+                    //17/11/2026
+                    maxid += 1;
                     try
                     {
-                        using (var ImpObj = _xSupport.CreateModule("CCCCLASS"))
-                        {
-                            ImpObj.InsertData();
-                            ImpObj.GetTable("CCCCLASS").Current["CODE"] = exd.DepartmentCode + "-" + exd.SubdeptCode + "-" + exdcode;
-                            ImpObj.GetTable("CCCCLASS").Current["NAME"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCCLASS").Current["NAMEENG"] = exdname.Replace("'", "");
-                            ImpObj.GetTable("CCCCLASS").Current["ISACTIVE"] = 1;
-                            var subdeptId = _xSupport.SQL($"SELECT CCCSUBDEPT FROM CCCSUBDEPT WHERE CODE='{exd.DepartmentCode + "-" + exd.SubdeptCode/*exd.SubdeptCode*/}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
-                            if (subdeptId != null)
-                            {
-                                ImpObj.GetTable("CCCCLASS").Current["CCCSUBDEPT"] = subdeptId;
-                            }
-                            ImpObj.PostData();
-                        }
+                        //17/11/2026
+                        var subdeptId = _xSupport.SQL($"SELECT MTRMODEL FROM MTRMODEL WHERE CODE='{exd.DepartmentCode + "-" + exd.SubdeptCode/*exd.SubdeptCode*/}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                        var subdeptValue = subdeptId != null ? Convert.ToInt32(subdeptId).ToString() : "NULL";
+                        var updquery = $@"INSERT INTO MTRGROUP (COMPANY,SODTYPE,MTRGROUP,CODE,CCCCODE2,NAME,ISACTIVE,CCCSUBDEPT)
+                                      VALUES ({_xSupport.ConnectionInfo.CompanyId}, 51, {maxid},'{maxid}','{exd.DepartmentCode + "-" + exd.SubdeptCode + "-" + exdcode}','{exdname.Replace("'", "")}',1,{subdeptValue})";
+                        _xSupport.ExecuteSQL(updquery);
+
+                        //using (var ImpObj = _xSupport.CreateModule("CCCCLASS"))
+                        //{
+                        //    ImpObj.InsertData();
+                        //    ImpObj.GetTable("CCCCLASS").Current["CODE"] = exd.DepartmentCode + "-" + exd.SubdeptCode + "-" + exdcode;
+                        //    ImpObj.GetTable("CCCCLASS").Current["NAME"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCCLASS").Current["NAMEENG"] = exdname.Replace("'", "");
+                        //    ImpObj.GetTable("CCCCLASS").Current["ISACTIVE"] = 1;
+                        //    var subdeptId = _xSupport.SQL($"SELECT CCCSUBDEPT FROM CCCSUBDEPT WHERE CODE='{exd.DepartmentCode + "-" + exd.SubdeptCode/*exd.SubdeptCode*/}' AND COMPANY={_xSupport.ConnectionInfo.CompanyId}", null);
+                        //    if (subdeptId != null)
+                        //    {
+                        //        ImpObj.GetTable("CCCCLASS").Current["CCCSUBDEPT"] = subdeptId;
+                        //    }
+                        //    ImpObj.PostData();
+                        //}
                     }
                     catch (Exception ex)
                     {
@@ -898,6 +973,54 @@ namespace MothercareImportData.Services
             }
             return logs_remarks;
         }
+        public string CreateSeason(List<SeasonRecord> exceldata)
+        {
+            var logs_remarks = "";
+            if (exceldata.Count() > 0)
+            {
+                ProgressNotify(1, 1); //Ξεκινά την μπάρα
+                MarkStage(1); //Γράφει στάδιο					
+                ProgressNotify(2, exceldata.Count); //Χωρίζει την μπάρα σε κομμάτια
+                var counter = 0;
+                var queryMaxId = $@"SELECT ISNULL(MAX(MTRSEASON), 0) AS MAXID FROM MTRSEASON WHERE COMPANY={_xSupport.ConnectionInfo.CompanyId}";
+                var dsMaxId = _xSupport.SQL(queryMaxId, null);
+                var maxid = dsMaxId != null ? Convert.ToInt32(dsMaxId) : 0;
+                foreach (var exd in exceldata)
+                {
+                    counter++;
+                    ProgressNotify(3, counter);//Γράφει την πρόοδο στην μπάρα
+                    var exdcode = exd.Code;
+                    var exdname = exd.Description;
+                    maxid += 1;
+                    var fromdate = DateTime.Now;
+                    var finaldate = DateTime.Now.AddYears(1);
+                    try
+                    {
+                        using (var ImpObj = _xSupport.CreateModule("MTRSEASON"))
+                        {
+                            ImpObj.InsertData();
+                            ImpObj.GetTable("MTRSEASON").Current["MTRSEASON"] = maxid;
+                            ImpObj.GetTable("MTRSEASON").Current["CODE"] = exdcode;
+                            ImpObj.GetTable("MTRSEASON").Current["NAME"] = exdname;
+                            ImpObj.GetTable("MTRSEASON").Current["FROMDATE"] = fromdate;
+                            ImpObj.GetTable("MTRSEASON").Current["FINALDATE"] = finaldate;
+                            ImpObj.PostData();
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        logs_remarks = logs_remarks + $"Πρόβλημα στη Σεζόν «{exdname}»." + ex.Message + Environment.NewLine;
+                    }
+                }
+                MarkStage(2);
+                MarkStage(3);
+                MarkStage(0);
+                ProgressNotify(0, 0);   //Σβήνει την μπάρα						 
+                var resultsprocess = "result1,result2,result3";
+                _xModule.Exec("CODE:ModuleIntf.SENDRESPONSE", _xModule.Handle, 1, 0, resultsprocess); //Εμφανίζει αποτέλεσμα
+            }
+            return logs_remarks;
+        }
         public string CreateSeasonality(List<SeasonalityRecord> exceldata)
         {
             var logs_remarks = "";
@@ -1087,26 +1210,32 @@ namespace MothercareImportData.Services
                                 logs_remarks = logs_remarks + $"Το Division με Κωδικό «{item.Division}» δεν υπάρχει στο Softone για το είδος με κωδικό «{item.Code}»." + Environment.NewLine;
                             }
                             var departmentId = department_list.Where(x => x.Code.Trim() == item.Department.ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["CCCDEPARTMENT"] = departmentId;
+                            //17/11/2026
+                            //ItemObj.GetTable("MTRL").Current["CCCDEPARTMENT"] = departmentId;
+                            ItemObj.GetTable("MTRL").Current["MTRMARK"] = departmentId;
                             if (item.Department.ToString() != "" && departmentId == null)
                             {
                                 logs_remarks = logs_remarks + $"Το Department με Κωδικό «{item.Department}» δεν υπάρχει στο Softone για το είδος με κωδικό «{item.Code}»." + Environment.NewLine;
                             }
                             var subdeptId = subdepartment_list.Where(x => x.Code.Trim() == item.Department.ToString().Trim() + "-" + item.Subdept.ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["CCCSUBDEPT"] = subdeptId;
+                            //17/11/2026
+                            //ItemObj.GetTable("MTRL").Current["CCCSUBDEPT"] = subdeptId;
+                            ItemObj.GetTable("MTRL").Current["MTRMODEL"] = subdeptId;
                             if (item.Subdept.ToString() != "" && subdeptId == null)
                             {
                                 logs_remarks = logs_remarks + $"Το Subdept με Κωδικό «{item.Subdept}» δεν υπάρχει στο Softone για το είδος με κωδικό « {item.Code} »." + Environment.NewLine;
                             }
                             var classId = class_list.Where(x => x.Code.Trim() == item.Department.ToString().Trim() + "-" + item.Subdept.ToString().Trim() + "-" + item.Class.ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["CCCCLASS"] = classId;
+                            //17/11/2026
+                            //ItemObj.GetTable("MTRL").Current["CCCCLASS"] = classId;
+                            ItemObj.GetTable("MTRL").Current["MTRGROUP"] = classId;
                             if (item.Class.ToString() != "" && classId == null)
                             {
                                 logs_remarks = logs_remarks + $"Η Class με Κωδικό «{item.Class}» δεν υπάρχει στο Softone για το είδος με κωδικό « {item.Code} »." + Environment.NewLine;
                             }
-                            ItemObj.GetTable("MTRL").Current["CCCYEAR"] = item.Year;
-                            ItemObj.GetTable("MTRL").Current["CCCQUARTER"] = item.Season;
-                            ItemObj.GetTable("MTRL").Current["CCCCURYEAR"] = item.StatisticalYear;
+                            //ItemObj.GetTable("MTRL").Current["CCCYEAR"] = item.Year;
+                            //ItemObj.GetTable("MTRL").Current["CCCQUARTER"] = item.Season;
+                            //ItemObj.GetTable("MTRL").Current["CCCCURYEAR"] = item.StatisticalYear;
                             var mtrmanufacturerId = theme_list.Where(x => x.Name.Trim() == item.StyleNo.ToString().Trim()).FirstOrDefault()?.Id ?? null;
                             ItemObj.GetTable("MTRL").Current["MTRMANFCTR"] = mtrmanufacturerId;
                             if (item.StyleNo.ToString() != "" && mtrmanufacturerId == null)
@@ -1133,12 +1262,12 @@ namespace MothercareImportData.Services
                             {
                                 logs_remarks = logs_remarks + $"Το Brand με Κωδικό «{item.Brand}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
                             }
-                            var houseId = house_list.Where(x => x.Code.Trim() == item.House.ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["CCCHOUSE"] = houseId;
-                            if (item.House.ToString() != "" && houseId == null)
-                            {
-                                logs_remarks = logs_remarks + $"Ο Οίκος με Κωδικό «{item.House}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
-                            }
+                            //var houseId = house_list.Where(x => x.Code.Trim() == item.House.ToString().Trim()).FirstOrDefault()?.Id ?? null;
+                            //ItemObj.GetTable("MTRL").Current["CCCHOUSE"] = houseId;
+                            //if (item.House.ToString() != "" && houseId == null)
+                            //{
+                            //    logs_remarks = logs_remarks + $"Ο Οίκος με Κωδικό «{item.House}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
+                            //}
                             var vat = 0;
                             switch (item.VatCategory)
                             {
@@ -1156,7 +1285,22 @@ namespace MothercareImportData.Services
                             {
                                 logs_remarks = logs_remarks + $"Η Εποχικότητα με Κωδικό «{item.Seasonality}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
                             }
-                            ItemObj.GetTable("MTRL").Current["CCCLISTUP"] = item.ListUp;
+
+                            //26/11/2026
+                            var initialseasonId = season_list.Where(x => x.Name.Trim() == item.InitialSeason.ToString().Trim()).FirstOrDefault()?.Id ?? null;
+                            ItemObj.GetTable("MTRL").Current["CCCINITIALSEASON"] = initialseasonId;
+                            if ((item.InitialSeason.ToString() != "" && item.InitialSeason.ToString() != "0") && initialseasonId == null)
+                            {
+                                logs_remarks = logs_remarks + $"Η Initial season με Κωδικό «{item.InitialSeason}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
+                            }
+                            var currentseasonId = season_list.Where(x => x.Name.Trim() == item.CurrentSeason.ToString().Trim()).FirstOrDefault()?.Id ?? null;
+                            ItemObj.GetTable("MTRL").Current["MTRSEASON"] = currentseasonId;
+                            if ((item.CurrentSeason.ToString() != "" && item.CurrentSeason.ToString() != "0") && currentseasonId == null)
+                            {
+                                logs_remarks = logs_remarks + $"Η Current season με Κωδικό «{item.CurrentSeason}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
+                            }
+
+                            ItemObj.GetTable("MTRL").Current["CCCCOMMERCIALSTATUS"] = item.CommercialStatus;
                             DateTime nulldate = new DateTime(1899, 12, 30);
                             if (item.Outlet != null)
                             {
@@ -1183,12 +1327,12 @@ namespace MothercareImportData.Services
                             {
                                 logs_remarks = logs_remarks + $"Η Συλλογή με Κωδικό «{item.Collection}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
                             }
-                            var commercialcollectionId = commercialcollection_list.Where(x => x.Code.Trim() == item.CommercialCollection.ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["CCCCOMMERCIALCOLLECTION"] = commercialcollectionId;
-                            if (item.CommercialCollection.ToString() != "" && commercialcollectionId == null)
-                            {
-                                logs_remarks = logs_remarks + $"Η Εμπ. Συλλογή με Κωδικό «{item.CommercialCollection}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
-                            }
+                            //var commercialcollectionId = commercialcollection_list.Where(x => x.Code.Trim() == item.CommercialCollection.ToString().Trim()).FirstOrDefault()?.Id ?? null;
+                            //ItemObj.GetTable("MTRL").Current["CCCCOMMERCIALCOLLECTION"] = commercialcollectionId;
+                            //if (item.CommercialCollection.ToString() != "" && commercialcollectionId == null)
+                            //{
+                            //    logs_remarks = logs_remarks + $"Η Εμπ. Συλλογή με Κωδικό «{item.CommercialCollection}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
+                            //}
                             var buId = busunit_list.Where(x => x.Code.Trim() == "MC" + item.Bu.ToString().Trim()).FirstOrDefault()?.Id ?? null;
                             ItemObj.GetTable("MTRL").Current["BUSUNITS"] = buId;
                             if (item.Bu.ToString() != "" && buId == null)
@@ -1201,12 +1345,12 @@ namespace MothercareImportData.Services
                             {
                                 logs_remarks = logs_remarks + $"Ο Τύπος Είδους με Κωδικό «{item.ItemType}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
                             }
-                            var accountingtypeId = accountingtype_list.Where(x => x.Code.Trim() == "MC" + (item.AccountingType ?? "").ToString().Trim()).FirstOrDefault()?.Id ?? null;
-                            ItemObj.GetTable("MTRL").Current["MTRACN"] = accountingtypeId;
-                            if ((item.AccountingType ?? "").ToString() != "" && accountingtypeId == null)
-                            {
-                                logs_remarks = logs_remarks + $"Ο Τύπος για λογιστική με Κωδικό «{item.AccountingType}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
-                            }
+                            //var accountingtypeId = accountingtype_list.Where(x => x.Code.Trim() == "MC" + (item.AccountingType ?? "").ToString().Trim()).FirstOrDefault()?.Id ?? null;
+                            //ItemObj.GetTable("MTRL").Current["MTRACN"] = accountingtypeId;
+                            //if ((item.AccountingType ?? "").ToString() != "" && accountingtypeId == null)
+                            //{
+                            //    logs_remarks = logs_remarks + $"Ο Τύπος για λογιστική με Κωδικό «{item.AccountingType}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
+                            //}
                             //ItemObj.GetTable("MTREXTRA").Current["VARCHAR01"] = item.ImagePath;
                             ItemObj.GetTable("MTREXTRA").Current["BOOL02"] = item.RestockWithPackage;
                             ItemObj.GetTable("MTRL").Current["CCCLIGUARANTYMONTHS"] = item.WarrantyMonths;
@@ -2277,6 +2421,86 @@ namespace MothercareImportData.Services
                                 logs_remarks += $"Το Attribute «{attribute.AttributeCode}» δεν βρέθηκε στο Softone για το είδος «{productcode}»." + Environment.NewLine;
                                 continue;
                             }
+
+
+                            //23/11/2026
+                            // ============================================
+                            // ATTRIBUTE VALUE
+                            // ============================================
+                            foreach (var attributevalues in attribute.Values)
+                            {
+                                try
+                                {
+                                    // ============================================
+                                    // ATTRIBUTE VALUE
+                                    // ============================================
+                                    string valueCode = (attributevalues.AttributeValueCode ?? "").Trim();
+                                    int attributevalueId = 0;
+                                    if (!string.IsNullOrWhiteSpace(valueCode))
+                                    {
+                                        var attributevalueList = attribute_list.Values?.FirstOrDefault(x =>(x.Code ?? "").Trim().Equals(valueCode,StringComparison.OrdinalIgnoreCase));
+                                        attributevalueId = attributevalueList?.SoftOneId ?? 0;
+                                        if (attributevalueId <= 0)
+                                        {
+                                            logs_remarks += $"Το Attribute Value «{valueCode}» δεν βρέθηκε στο Softone " + $"για το είδος «{productcode}» και Attribute «{attribute.AttributeCode}»." + Environment.NewLine;
+                                            continue;
+                                        }
+                                    }
+                                    // ============================================
+                                    // CCCMTRLATTRIBUTES
+                                    // INSERT ΜΟΝΟ ΕΑΝ ΔΕΝ ΥΠΑΡΧΕΙ Η ΣΥΓΚΕΚΡΙΜΕΝΗ ΤΙΜΗ
+                                    // ============================================
+                                    string attributeValueSql = attributevalueId > 0 ? attributevalueId.ToString() : "NULL";
+                                    string valueCondition = attributevalueId > 0 ? $"MTRATTRIBUTELN = {attributevalueId}" : "MTRATTRIBUTELN IS NULL";
+                                    var updquery = $@"IF NOT EXISTS (SELECT 1 FROM CCCMTRLATTRIBUTES WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND {valueCondition})
+                                                    BEGIN
+                                                        DECLARE @LineNum INT;
+                                                        SELECT @LineNum = ISNULL(MAX(LINENUM), 0) + 1
+                                                        FROM CCCMTRLATTRIBUTES WITH (UPDLOCK, HOLDLOCK)
+                                                        WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl};
+                                                        INSERT INTO CCCMTRLATTRIBUTES(COMPANY,LINENUM,MTRL,MTRATTRIBUTE,MTRATTRIBUTELN)
+                                                        VALUES
+                                                        ({_xSupport.ConnectionInfo.CompanyId},@LineNum,{mtrl},{attributeId},{attributeValueSql});
+                                                    END";
+                                    _xSupport.ExecuteSQL(updquery);
+                                    // ============================================
+                                    // CCCATTRIBUTEFREETEXT
+                                    // INSERT / UPDATE TRANSLATIONS
+                                    // ============================================
+                                    var freetextTranslations = attributevalues.Translations;
+                                    if (freetextTranslations != null)
+                                    {
+                                        foreach (var trns in freetextTranslations)
+                                        {
+                                            string description = (trns.Description ?? "").Replace("'", "''");
+                                            int languageCode = trns.LanguageCode;
+                                            var freeTextQuery = $@"IF EXISTS (SELECT 1 FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND CCCLANGUAGE = {languageCode})
+                                                                    BEGIN
+                                                                        UPDATE CCCATTRIBUTEFREETEXT
+                                                                        SET FREETXT = '{description}'
+                                                                        WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND CCCLANGUAGE = {languageCode};
+                                                                    END
+                                                                    ELSE
+                                                                    BEGIN
+                                                                        DECLARE @LineNum INT;
+                                                                        SELECT @LineNum = ISNULL(MAX(LINENUM), 0) + 1
+                                                                        FROM CCCATTRIBUTEFREETEXT WITH (UPDLOCK, HOLDLOCK)
+                                                                        WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl};
+
+                                                                        INSERT INTO CCCATTRIBUTEFREETEXT(COMPANY,LINENUM,MTRL,MTRATTRIBUTE,CCCLANGUAGE,FREETXT)
+                                                                        VALUES ({_xSupport.ConnectionInfo.CompanyId},@LineNum,{mtrl},{attributeId},{languageCode},'{description}');
+                                                                    END";
+                                            _xSupport.ExecuteSQL(freeTextQuery);
+                                        }
+                                    }
+                                }
+                                catch (Exception ex)
+                                {
+                                    logs_remarks +=$"Πρόβλημα στο Είδος «{productcode}» και στο Attribute «{attribute.AttributeCode}». "+ ex.Message + Environment.NewLine;
+                                }
+                            }
+
+                            /*//23/11/2026
                             // ============================================
                             // ATTRIBUTE VALUE
                             // ============================================
@@ -2342,6 +2566,7 @@ namespace MothercareImportData.Services
                                     _xSupport.ExecuteSQL(freeTextQuery);
                                 }
                             }
+                            */
                         }
                         catch (Exception ex)
                         {
@@ -2391,6 +2616,19 @@ namespace MothercareImportData.Services
                         logs.AppendLine($"Το Attribute «{attributeCode}» δεν βρέθηκε στο SoftOne.");
                         continue;
                     }
+                    // Βρίσκουμε το Attribute Value ID
+                    string valueCode = (record.AttributeValueCode ?? "").Trim();
+                    int attributevalueId = 0;
+                    if (!string.IsNullOrWhiteSpace(valueCode))
+                    {
+                        var attributevalueList = attributes.Where(z=>z.SoftOneId == attributeId).FirstOrDefault().Values.FirstOrDefault(x=>(x.Code ??"").Trim().Equals(valueCode, StringComparison.OrdinalIgnoreCase));
+                        attributevalueId = attributevalueList?.SoftOneId ?? 0;
+                        if (attributevalueId <= 0)
+                        {
+                            logs.AppendLine($"Το Attribute Value «{valueCode}» δεν βρέθηκε στο Softone " + $"για το είδος «{productCode}» και Attribute «{record.AttributeCode}».");
+                            continue;
+                        }
+                    }
                     string query;
                     if (record.DeleteAttribute)
                     {
@@ -2399,7 +2637,7 @@ namespace MothercareImportData.Services
                         query = $@"BEGIN TRY
                         BEGIN TRANSACTION;
                         DELETE FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId};
-                        DELETE FROM CCCMTRLATTRIBUTES WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId};
+                        DELETE FROM CCCMTRLATTRIBUTES WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND MTRATTRIBUTELN = {attributevalueId};
                         COMMIT TRANSACTION;
                     END TRY
                     BEGIN CATCH
@@ -2416,7 +2654,7 @@ namespace MothercareImportData.Services
                     _xSupport.ExecuteSQL(query);
                     if (record.DeleteAttribute)
                     {
-                        logs.AppendLine($"Διαγράφηκε το Attribute «{attributeCode}» από το είδος «{productCode}».");
+                        logs.AppendLine($"Διαγράφηκε το Attribute «{attributeCode}» η τίμή «{valueCode}» από το είδος «{productCode}».");
                     }
                     else
                     {

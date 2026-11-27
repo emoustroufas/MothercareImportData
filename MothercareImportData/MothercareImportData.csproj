@@ -139,6 +139,7 @@
     <Compile Include="Models\LiRow.cs" />
     <Compile Include="Models\RecommendedForRecord.cs" />
     <Compile Include="Models\SeasonalityRecord.cs" />
+    <Compile Include="Models\SeasonRecord.cs" />
     <Compile Include="Models\SimilarItemRecord.cs" />
     <Compile Include="Models\SizeGuideRecord.cs" />
     <Compile Include="Models\SizeRecord.cs" />
