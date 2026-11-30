@@ -252,7 +252,7 @@ namespace MothercareImportData
                 }
                 //Συλλογή
                 logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Συλλογή ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
-                excelData = excelClient.ExportExcelData("Συλλογή"); // th 1268 prepein na thn aferesoume apo thn bash
+                excelData = excelClient.ExportExcelData("Collection"); // th 1268 prepein na thn aferesoume apo thn bash
                 if (excelData.Count > 0)
                 {
                     excelData.RemoveRange(0, numLinesToRemove);
@@ -417,7 +417,7 @@ namespace MothercareImportData
                     }
                 }
                 //Initial season - Current season
-                logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Σεζόν ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Initial season ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                 excelData = excelClient.ExportExcelData("Initial season");
                 if (excelData.Count > 0)
                 {
@@ -429,7 +429,32 @@ namespace MothercareImportData
                     var differences = seasons.Where(d => !season_list.Any(s => s.Name == d.Description && d.Description != "")).ToList();
                     if (differences.Count > 0)
                     {
-                        logs_remarks = logs_remarks + $"Εισαγωγή Σεζόν ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                        logs_remarks = logs_remarks + $"Εισαγωγή Initial season ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                        var execlog = softoneService.CreateSeason(differences);
+                        logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
+                        reloadsqldata = true;
+                    }
+                }
+
+                //Current season
+                logs_remarks = logs_remarks + $"Ανάγνωση Αρχείου Current season ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
+                excelData = excelClient.ExportExcelData("Current season");
+                if (excelData.Count > 0)
+                {
+                    excelData.RemoveRange(0, numLinesToRemove);
+                }
+                seasons = ExcelFileService.GetExcelData<SeasonRecord>(excelData, firstLineInUse);
+                if (seasons.Count > 0)
+                {
+                    if (reloadsqldata)
+                    {
+                        sqlData = softoneService.GetSqlData();
+                        season_list = sqlData.Where(x => x.Obj == "season").ToList();
+                    }
+                    var differences = seasons.Where(d => !season_list.Any(s => s.Name == d.Description && d.Description != "")).ToList();
+                    if (differences.Count > 0)
+                    {
+                        logs_remarks = logs_remarks + $"Εισαγωγή Current season ({differences.Count} εγγραφές) ({DateTime.Now:dd/MM/yyyy HH:mm:ss})" + System.Environment.NewLine;
                         var execlog = softoneService.CreateSeason(differences);
                         logs_remarks = logs_remarks + execlog + System.Environment.NewLine;
                         reloadsqldata = true;
@@ -504,7 +529,7 @@ namespace MothercareImportData
                     //06/11/2026 - Προσθήκη ελέγχου για αλλαγές στα πεδία των ειδών και ενημέρωση μόνο των διαφορών
                     var sqlitemdata = softoneService.GetItemMasterRecords();
                     var syncResult = CompareItemMasterRecords(items, sqlitemdata);
-                    var test = sqlitemdata.Where(x => x.Code == "0000600003136").ToList();
+                    //var test = sqlitemdata.Where(x => x.Code == "0000600003136").ToList();
                     // Νέα είδη για INSERT
                     var newItems = syncResult.NewItems;
                     // Είδη για UPDATE

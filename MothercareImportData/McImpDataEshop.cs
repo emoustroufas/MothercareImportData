@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace MothercareImportData
@@ -266,7 +267,7 @@ namespace MothercareImportData
                         if (!string.IsNullOrWhiteSpace(excel.FreeText))
                         {
                             string translationKey = string.Join("|",productCode, attributeCode, excel.LanguageCode);
-                            string excelDescription = excel.FreeText.Trim();
+                            string excelDescription = excel.FreeText.Trim().Replace('\n',' ').Replace('¡', '?'); //30/11/2026 PROSTHESA TO .Replace('\n',' ')
                             // Δεν υπάρχει μετάφραση στη βάση -> INSERT
                             if (!dbTranslationLookup.ContainsKey(translationKey))
                             {
@@ -308,7 +309,8 @@ namespace MothercareImportData
                                 {
                                     ProductCode = productCode,
                                     AttributeCode = attributeCode,
-                                    Action = "DELETE_ATTRIBUTE"
+                                    Action = "DELETE_ATTRIBUTE",
+                                    DeleteAttribute = true,
                                 });
                             }
 
@@ -726,12 +728,26 @@ namespace MothercareImportData
                                 differentTranslations.Add(excelTranslation);
                                 continue;
                             }
+
+                            var textfeaturesandbenefits = excelTranslation.FeaturesAndBenefits?.Trim();
+                            var ishtml = Regex.IsMatch(textfeaturesandbenefits, @"<\s*(html|body|p|div|span|br|strong|b|i|em|ul|ol|li|table|tr|td|a|img|h[1-6])\b[^>]*>", RegexOptions.IgnoreCase);
+                            if (!ishtml)
+                            {
+                                textfeaturesandbenefits = System.Net.WebUtility.HtmlEncode(textfeaturesandbenefits);
+                                textfeaturesandbenefits = textfeaturesandbenefits.Replace("\r\n", "<br>").Replace("\n", "<br>").Replace("\r", "<br>");
+                                textfeaturesandbenefits = $"<p>{textfeaturesandbenefits}</p>";
+                            }
+                            if (sqlTranslation.FeaturesAndBenefits == "" && textfeaturesandbenefits == "<p></p>")
+                            {
+                                textfeaturesandbenefits = "";
+                            }
+
                             // Υπάρχει αλλά έχει διαφορετικά δεδομένα
                             if (!string.Equals(sqlTranslation.LabelTitle?.Trim(),excelTranslation.LabelTitle?.Trim(),StringComparison.Ordinal) ||
                                 !string.Equals(sqlTranslation.LabelDescription?.Trim(),excelTranslation.LabelDescription?.Trim(),StringComparison.Ordinal) ||
                                 !string.Equals(sqlTranslation.EshopTitle?.Trim(),excelTranslation.EshopTitle?.Trim(),StringComparison.Ordinal) ||
                                 !string.Equals(sqlTranslation.SmallDescription?.Trim(),excelTranslation.SmallDescription?.Trim(),StringComparison.Ordinal) ||
-                                !string.Equals(sqlTranslation.FeaturesAndBenefits?.Trim(),excelTranslation.FeaturesAndBenefits?.Trim(),StringComparison.Ordinal) ||
+                                !string.Equals(sqlTranslation.FeaturesAndBenefits?.Trim(), textfeaturesandbenefits, StringComparison.Ordinal) ||
                                 !string.Equals(sqlTranslation.LongDescription?.Trim(),(excelTranslation.LongDescription == null?"": excelTranslation.LongDescription)?.Trim(),StringComparison.Ordinal))
                             {
                                 differentTranslations.Add(excelTranslation);

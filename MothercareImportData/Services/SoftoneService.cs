@@ -1160,7 +1160,7 @@ namespace MothercareImportData.Services
                             if (mtrl == 0)
                             {
                                 ItemObj.InsertData();
-                                ItemObj.GetTable("MTRL").Current["CODE"] = "MC" + item.Code;
+                                ItemObj.GetTable("MTRL").Current["CODE"] = item.Code; //"MC" + item.Code;
                                 ItemObj.GetTable("MTRL").Current["CCCMCOLDCODE"] = item.Code;
                                 ItemObj.GetTable("MTRL").Current["CCCITEMCOMPANY"] = 2; //0=Όλοι, 1=Dpam, 2=Mothercare
                                 ItemObj.GetTable("MTRL").Current["ITEQTY"] = 1.0;
@@ -1323,6 +1323,14 @@ namespace MothercareImportData.Services
                             ItemObj.GetTable("MTRL").Current["CCCMSSTATUS"] = item.Status;
                             var collectionId = collection_list.Where(x => x.Code.Trim() == item.Collection.ToString().Trim()).FirstOrDefault()?.Id ?? null;
                             ItemObj.GetTable("MTREXTRA").Current["UTBL04"] = collectionId;
+
+
+                            //var testlist = new List<string>() { "SS14-082", "SS18 - 300", "SS20 - 301", "SS21 - 300", "SS22-301" , "SS24-000" , "SS24-300", "SS26-300" };
+                            //if (testlist.Contains(item.Collection.ToString().Trim()))
+                            //{
+                            //    var ttt = 0;
+                            //}
+
                             if (item.Collection.ToString() != "" && collectionId == null)
                             {
                                 logs_remarks = logs_remarks + $"Η Συλλογή με Κωδικό «{item.Collection}» δεν υπάρχει στο Softone για το είδος με κωδικό «  {item.Code}  »." + Environment.NewLine;
@@ -2452,7 +2460,7 @@ namespace MothercareImportData.Services
                                     // ============================================
                                     string attributeValueSql = attributevalueId > 0 ? attributevalueId.ToString() : "NULL";
                                     string valueCondition = attributevalueId > 0 ? $"MTRATTRIBUTELN = {attributevalueId}" : "MTRATTRIBUTELN IS NULL";
-                                    var updquery = $@"IF NOT EXISTS (SELECT 1 FROM CCCMTRLATTRIBUTES WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND {valueCondition})
+                                    var updquery = $@"IF NOT EXISTS (SELECT 1 FROM CCCMTRLATTRIBUTES WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND ISNULL(MTRATTRIBUTE,0) = {attributeId} AND {valueCondition})
                                                     BEGIN
                                                         DECLARE @LineNum INT;
                                                         SELECT @LineNum = ISNULL(MAX(LINENUM), 0) + 1
@@ -2474,11 +2482,11 @@ namespace MothercareImportData.Services
                                         {
                                             string description = (trns.Description ?? "").Replace("'", "''");
                                             int languageCode = trns.LanguageCode;
-                                            var freeTextQuery = $@"IF EXISTS (SELECT 1 FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND CCCLANGUAGE = {languageCode})
+                                            var freeTextQuery = $@"IF EXISTS (SELECT 1 FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND ISNULL(MTRATTRIBUTE,0) = {attributeId} AND CCCLANGUAGE = {languageCode})
                                                                     BEGIN
                                                                         UPDATE CCCATTRIBUTEFREETEXT
                                                                         SET FREETXT = '{description}'
-                                                                        WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND CCCLANGUAGE = {languageCode};
+                                                                        WHERE COMPANY = {_xSupport.ConnectionInfo.CompanyId} AND MTRL = {mtrl} AND ISNULL(MTRATTRIBUTE,0) = {attributeId} AND CCCLANGUAGE = {languageCode};
                                                                     END
                                                                     ELSE
                                                                     BEGIN
@@ -2608,6 +2616,12 @@ namespace MothercareImportData.Services
                         logs.AppendLine($"Το είδος «{productCode}» δεν βρέθηκε στο SoftOne.");
                         continue;
                     }
+
+                    if (mtrl == 409848)
+                    {
+                        var test22 = 0;
+                    }
+
                     // Βρίσκουμε το Attribute ID
                     var attribute = attributes.FirstOrDefault(x => (x.Code ?? "").Trim().Equals(attributeCode, StringComparison.OrdinalIgnoreCase));
                     int attributeId = attribute?.SoftOneId ?? 0;
@@ -2629,6 +2643,12 @@ namespace MothercareImportData.Services
                             continue;
                         }
                     }
+                    var valueCodequery = "";
+                    if (valueCode != "" && attributevalueId >= 0)
+                    {
+                        valueCodequery = $"AND ISNULL(MTRATTRIBUTELN,0) = {attributevalueId}";
+                    }
+
                     string query;
                     if (record.DeleteAttribute)
                     {
@@ -2637,7 +2657,7 @@ namespace MothercareImportData.Services
                         query = $@"BEGIN TRY
                         BEGIN TRANSACTION;
                         DELETE FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId};
-                        DELETE FROM CCCMTRLATTRIBUTES WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND MTRATTRIBUTELN = {attributevalueId};
+                        DELETE FROM CCCMTRLATTRIBUTES WHERE COMPANY = {company} AND MTRL = {mtrl} AND ISNULL(MTRATTRIBUTE,0) = {attributeId} {valueCodequery};/*AND ISNULL(MTRATTRIBUTELN,0) = {attributevalueId}*/
                         COMMIT TRANSACTION;
                     END TRY
                     BEGIN CATCH
@@ -2649,7 +2669,7 @@ namespace MothercareImportData.Services
                     else
                     {
                         // Διαγραφή μόνο της συγκεκριμένης μετάφρασης
-                        query = $@"DELETE FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {company} AND MTRL = {mtrl} AND MTRATTRIBUTE = {attributeId} AND CCCLANGUAGE = {record.LanguageCode};";
+                        query = $@"DELETE FROM CCCATTRIBUTEFREETEXT WHERE COMPANY = {company} AND MTRL = {mtrl} AND ISNULL(MTRATTRIBUTE,0) = {attributeId} AND CCCLANGUAGE = {record.LanguageCode};";
                     }
                     _xSupport.ExecuteSQL(query);
                     if (record.DeleteAttribute)
